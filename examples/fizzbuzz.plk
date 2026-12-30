@@ -1,0 +1,18 @@
+psst fizzbuzz.plk — one to thirty
+make i be 1
+while i is under 31
+  if i mod 15 is 0
+    say "fizzbuzz"
+  otherwise
+    if i mod 3 is 0
+      say "fizz"
+    otherwise
+      if i mod 5 is 0
+        say "buzz"
+      otherwise
+        say i
+      done
+    done
+  done
+  set i to i plus 1
+done

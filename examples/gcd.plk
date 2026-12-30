@@ -1,0 +1,12 @@
+psst gcd.plk — greatest common divisor, twice
+to gcd with a, b
+  while b is not 0
+    make t be b
+    set b to a mod b
+    set a to t
+  done
+  give a
+done
+
+say gcd of 48, 18
+say gcd of 1071, 462

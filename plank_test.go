@@ -1,0 +1,173 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func run(t *testing.T, src string) (string, error) {
+	t.Helper()
+	out, _, err := runSource(src)
+	return out, err
+}
+
+// Every example in examples/ must print exactly what its .out file says.
+func TestExamples(t *testing.T) {
+	files, err := filepath.Glob("examples/*.plk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatal("no examples found")
+	}
+	for _, f := range files {
+		name := strings.TrimSuffix(filepath.Base(f), ".plk")
+		t.Run(name, func(t *testing.T) {
+			src, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantBytes, err := os.ReadFile(strings.TrimSuffix(f, ".plk") + ".out")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := run(t, string(src))
+			if err != nil {
+				t.Fatalf("run failed: %v", err)
+			}
+			if got != string(wantBytes) {
+				t.Fatalf("output differs\ngot:\n%s\nwant:\n%s", got, string(wantBytes))
+			}
+		})
+	}
+}
+
+// The brainfuck example is the proof that plank is Turing complete.
+func TestTuringComplete(t *testing.T) {
+	src, err := os.ReadFile("examples/brainfuck.plk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := run(t, string(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "Hello World!") {
+		t.Fatalf("the brainfuck interpreter printed %q", got)
+	}
+}
+
+func TestSmallPrograms(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"arithmetic", `say 2 plus 3 times 4`, "14\n"},
+		{"precedence", `say (2 plus 3) times 4`, "20\n"},
+		{"strings", `say join "a" with "b"`, "ab\n"},
+		{"comparison", "say 3 is under 4\nsay 4 is under 3", "true\nfalse\n"},
+		{"is not", "say 1 is not 2", "true\n"},
+		{"booleans", "say true and false\nsay true or false", "false\ntrue\n"},
+		{"short circuit", "make x be 0\nif x is not 0 and (1 over x) is 1\n  say 1\ndone\nsay 2", "2\n"},
+		{"list", "make xs be list of 1, 2, 3\nsay size of xs\nsay xs at 1", "3\n2\n"},
+		{"push", "make xs be list of 1\npush 5 to xs\nsay xs", "[1, 5]\n"},
+		{"set at", "make xs be list of 1, 2\nset xs at 1 to 9\nsay xs", "[1, 9]\n"},
+		{"bail", "make i be 0\nwhile true\n  set i to i plus 1\n  if i is 3\n    bail\n  done\ndone\nsay i", "3\n"},
+		{"recursion", "to fact with n\n  if n is under 2\n    give 1\n  done\n  give n times fact of (n minus 1)\ndone\nsay fact of 6", "720\n"},
+		{"show", `show "a"` + "\n" + `show "b"` + "\n" + `say ""`, "ab\n"},
+		{"number printing", "say 1.5\nsay 4 over 2\nsay 7 mod 3", "1.5\n2\n1\n"},
+		{"negatives", "say -3 plus 1", "-2\n"},
+		{"host now", `say (host "now") is over 0`, "true\n"},
+		{"comments", "psst this is a comment\nsay 1 psst and so is this", "1\n"},
+		{"if otherwise", "if false\n  say 1\notherwise\n  say 2\ndone", "2\n"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := run(t, c.src)
+			if err != nil {
+				t.Fatalf("run failed: %v", err)
+			}
+			if got != c.want {
+				t.Fatalf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"unclosed string", `say "hello`, "not closed"},
+		{"unknown name", "say x", "never heard of x"},
+		{"set unknown", "set x to 1", "was never made"},
+		{"give outside function", "give 1", "only works inside"},
+		{"bail outside loop", "bail", "only works inside a while"},
+		{"no such function", "say nope of 1", "no function named nope"},
+		{"wrong arg count", "to f with a, b\n  give a\ndone\nsay f of 1", "wants 2 value(s)"},
+		{"divide by zero", "say 1 over 0", "divide by zero"},
+		{"index out of range", "make xs be list of 1\nsay xs at 5", "outside the list"},
+		{"block without done", "if true\n  say 1\n", "no done"},
+		{"stray word", "say 1 2", "left over"},
+		{"bad character", "say @", "do not know the character"},
+		{"unknown host", `say host "nope"`, "no host function"},
+		{"stack dry", "", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := run(t, c.src)
+			if c.want == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected an error containing %q, got none", c.want)
+			}
+			if !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("error %q does not contain %q", err.Error(), c.want)
+			}
+		})
+	}
+}
+
+func TestStepLimit(t *testing.T) {
+	_, err := run(t, "while true\n  make x be 1\ndone")
+	if err == nil || !strings.Contains(err.Error(), "steps") {
+		t.Fatalf("a loop that never ends should stop with a step limit, got %v", err)
+	}
+}
+
+func TestDisassemble(t *testing.T) {
+	prog, err := Parse("make x be 5\nsay x plus 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := c.Disassemble()
+	for _, want := range []string{"PUSH", "STORE_G", "LOAD_G", "ADD", "PRINT", "HALT"} {
+		if !strings.Contains(d, want) {
+			t.Fatalf("disassembly is missing %s:\n%s", want, d)
+		}
+	}
+}
+
+func TestGlobalsStartEmpty(t *testing.T) {
+	got, err := run(t, "make x be 1\nmake y be 2\nsay x plus y")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "3\n" {
+		t.Fatalf("got %q", got)
+	}
+}

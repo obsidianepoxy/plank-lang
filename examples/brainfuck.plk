@@ -1,0 +1,63 @@
+psst brainfuck.plk — a Brainfuck interpreter written in plank.
+psst That makes plank Turing complete: this runs the "Hello World!" program below.
+
+make prog be "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."
+make tape be list of 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+make ptr be 0
+make pc be 0
+make n be size of prog
+
+to matching with from, step
+  make depth be 0
+  make i be from
+  while true
+    make c be prog at i
+    if c is "["
+      set depth to depth plus 1
+    done
+    if c is "]"
+      set depth to depth minus 1
+    done
+    if depth is 0
+      give i
+    done
+    set i to i plus step
+  done
+done
+
+while pc is under n
+  make c be prog at pc
+  if c is "+"
+    set tape at ptr to (tape at ptr) plus 1
+  otherwise
+    if c is "-"
+      set tape at ptr to (tape at ptr) minus 1
+    otherwise
+      if c is ">"
+        set ptr to ptr plus 1
+      otherwise
+        if c is "<"
+          set ptr to ptr minus 1
+        otherwise
+          if c is "."
+            show host "char" with (tape at ptr)
+          otherwise
+            if c is "["
+              if (tape at ptr) is 0
+                set pc to matching of pc, 1
+              done
+            otherwise
+              if c is "]"
+                if (tape at ptr) is not 0
+                  set pc to matching of pc, -1
+                done
+              done
+            done
+          done
+        done
+      done
+    done
+  done
+  set pc to pc plus 1
+done
+say ""

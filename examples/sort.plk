@@ -1,0 +1,17 @@
+psst sort.plk — bubble sort on a list
+make xs be list of 5, 3, 9, 1, 7, 2, 8
+make n be size of xs
+make i be 0
+while i is under n
+  make j be 0
+  while j is under n minus 1
+    if (xs at j) is over (xs at (j plus 1))
+      make t be xs at j
+      set xs at j to xs at (j plus 1)
+      set xs at (j plus 1) to t
+    done
+    set j to j plus 1
+  done
+  set i to i plus 1
+done
+say xs

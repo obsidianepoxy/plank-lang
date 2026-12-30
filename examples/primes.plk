@@ -1,0 +1,22 @@
+psst primes.plk — every prime under fifty
+to is_prime with n
+  if n is under 2
+    give false
+  done
+  make d be 2
+  while d times d is not over n
+    if n mod d is 0
+      give false
+    done
+    set d to d plus 1
+  done
+  give true
+done
+
+make n be 2
+while n is under 50
+  if is_prime of n
+    say n
+  done
+  set n to n plus 1
+done

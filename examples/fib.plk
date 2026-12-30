@@ -1,0 +1,13 @@
+psst fib.plk — the first fifteen Fibonacci numbers
+to fib with n
+  if n is under 2
+    give n
+  done
+  give fib of (n minus 1) plus fib of (n minus 2)
+done
+
+make i be 0
+while i is under 15
+  say fib of i
+  set i to i plus 1
+done

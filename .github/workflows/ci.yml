@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.19"
+
+      - name: vet
+        run: go vet ./...
+
+      - name: tests
+        run: go test ./... -v
+
+      - name: the command line tool
+        run: |
+          go build -o plank .
+          ./plank run examples/fib.plk | tail -1
+          ./plank dump examples/hello.plk | head -3
+
+      - name: build the browser build
+        run: |
+          GOOS=js GOARCH=wasm go build -o plank.wasm .
+          cp "$(go env GOROOT)/misc/wasm/wasm_exec.js" .
+          ls -la plank.wasm
+
+      - name: the playground in a real browser
+        run: |
+          npm i puppeteer-core --no-save
+          CHROME=/usr/bin/google-chrome node site-check.js

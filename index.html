@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>plank — a language that reads like a sentence</title>
+<meta name="description" content="plank is a small language that reads like a sentence. Write it in the browser and run it — the compiler is Go, compiled to WebAssembly.">
+<link rel="icon" type="image/png" href="https://github.com/obsidianepoxy.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#08120b; --bg2:#0b1a10; --ink:#b6f5c0; --dim:#4f8a5f; --line:#1d3a26;
+    --amber:#f0b429; --red:#e0533d;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; }
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:14px; line-height:1.5;
+    display:flex; flex-direction:column;
+  }
+  body::after{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px);
+  }
+  header{
+    display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+    padding:14px 18px; border-bottom:1px solid var(--line);
+  }
+  h1{
+    font-family:"VT323",monospace; font-size:34px; margin:0; letter-spacing:.04em;
+    color:var(--ink); text-shadow:0 0 8px rgba(182,245,192,.35);
+  }
+  h1 i{ color:var(--amber); font-style:normal; }
+  .tag{ color:var(--dim); font-size:12px; }
+  .tag b{ color:var(--amber); font-weight:600; }
+  header a{ color:var(--dim); text-decoration:none; border-bottom:1px solid var(--line); }
+  header a:hover{ color:var(--ink); }
+  .bar{ margin-left:auto; display:flex; gap:8px; align-items:center; }
+
+  main{ flex:1; display:grid; grid-template-columns:1.25fr 1fr; min-height:0; }
+  @media (max-width:820px){ main{ grid-template-columns:1fr; grid-template-rows:1fr 1fr; } }
+
+  .pane{ display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .pane + .pane{ border-left:1px solid var(--line); }
+  .pane-head{
+    display:flex; align-items:center; gap:8px; padding:8px 14px;
+    border-bottom:1px solid var(--line); color:var(--dim); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+  }
+  .pane-head .dot{ width:7px; height:7px; border-radius:50%; background:var(--dim); }
+  .pane-head .spacer{ margin-left:auto; }
+
+  select, button{
+    font:inherit; font-size:12px; color:var(--ink); background:var(--bg2);
+    border:1px solid var(--line); border-radius:0; padding:5px 10px; cursor:pointer;
+  }
+  button:hover, select:hover{ border-color:var(--dim); color:#dfffe5; }
+  button:active{ background:var(--ink); color:var(--bg); }
+  button.primary{ border-color:var(--amber); color:var(--amber); }
+  button:disabled{ opacity:.4; cursor:progress; }
+
+  .editor{ flex:1; display:flex; min-height:0; }
+  #gutter{
+    padding:10px 8px; text-align:right; color:var(--dim); background:var(--bg2);
+    font-size:12px; line-height:1.55; user-select:none; overflow:hidden; border-right:1px solid var(--line);
+  }
+  #code{
+    flex:1; resize:none; border:0; outline:none; background:transparent; color:var(--ink);
+    font:inherit; line-height:1.55; padding:10px 12px; tab-size:2; white-space:pre; overflow:auto;
+  }
+  #out{
+    flex:1; margin:0; padding:10px 14px; overflow:auto; white-space:pre-wrap; word-break:break-word;
+    font-size:13.5px; color:#dfffe5; min-height:0;
+  }
+  #out .err{ color:var(--red); }
+  #out .ok{ color:var(--dim); }
+  #status{ padding:6px 14px; border-top:1px solid var(--line); color:var(--dim); font-size:11px; letter-spacing:.08em; }
+  #status b{ color:var(--amber); font-weight:600; }
+  footer{
+    padding:8px 18px; border-top:1px solid var(--line); color:var(--dim); font-size:11px;
+    display:flex; gap:14px; flex-wrap:wrap;
+  }
+  footer a{ color:var(--dim); }
+  footer a:hover{ color:var(--ink); }
+  kbd{ border:1px solid var(--line); padding:1px 5px; font-size:11px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>pl<i>a</i>nk</h1>
+  <span class="tag">a language that reads like a sentence — <b>written in Go, compiled to WebAssembly, running in this tab</b></span>
+  <span class="bar">
+    <select id="examples" aria-label="Load an example">
+      <option value="">examples…</option>
+    </select>
+    <button id="run" class="primary" type="button">run <kbd>ctrl+↵</kbd></button>
+    <button id="dump" type="button">dump</button>
+    <button id="share" type="button">copy link</button>
+  </span>
+</header>
+
+<main>
+  <section class="pane">
+    <div class="pane-head"><span class="dot"></span> program <span class="spacer"></span> <span id="lines">0 lines</span></div>
+    <div class="editor">
+      <div id="gutter" aria-hidden="true">1</div>
+      <textarea id="code" spellcheck="false" autocomplete="off" aria-label="plank program"></textarea>
+    </div>
+  </section>
+
+  <section class="pane">
+    <div class="pane-head"><span class="dot"></span> <span id="outhead">output</span></div>
+    <pre id="out"></pre>
+    <div id="status">loading the compiler…</div>
+  </section>
+</main>
+
+<footer>
+  <a href="https://github.com/obsidianepoxy/plank-lang">source</a>
+  <span>keywords: make · set · say · show · if · otherwise · while · done · to · give · bail · push · list · of · at · size · join · with · host</span>
+</footer>
+
+<script src="wasm_exec.js"></script>
+<script>
+(() => {
+  "use strict";
+  const code = document.getElementById("code");
+  const out = document.getElementById("out");
+  const status = document.getElementById("status");
+  const gutter = document.getElementById("gutter");
+  const lines = document.getElementById("lines");
+  const runBtn = document.getElementById("run");
+  const dumpBtn = document.getElementById("dump");
+  const shareBtn = document.getElementById("share");
+  const pick = document.getElementById("examples");
+
+  const EXAMPLES = {
+    "fib": `psst fib.plk — the first fifteen Fibonacci numbers
+to fib with n
+  if n is under 2
+    give n
+  done
+  give fib of (n minus 1) plus fib of (n minus 2)
+done
+
+make i be 0
+while i is under 15
+  say fib of i
+  set i to i plus 1
+done
+`,
+    "fizzbuzz": `psst fizzbuzz.plk — one to thirty
+make i be 1
+while i is under 31
+  if i mod 15 is 0
+    say "fizzbuzz"
+  otherwise
+    if i mod 3 is 0
+      say "fizz"
+    otherwise
+      if i mod 5 is 0
+        say "buzz"
+      otherwise
+        say i
+      done
+    done
+  done
+  set i to i plus 1
+done
+`,
+    "primes": `psst primes.plk — every prime under fifty
+to is_prime with n
+  if n is under 2
+    give false
+  done
+  make d be 2
+  while d times d is not over n
+    if n mod d is 0
+      give false
+    done
+    set d to d plus 1
+  done
+  give true
+done
+
+make n be 2
+while n is under 50
+  if is_prime of n
+    say n
+  done
+  set n to n plus 1
+done
+`,
+    "brainfuck": `psst brainfuck.plk — a Brainfuck interpreter written in plank.
+psst It runs the "Hello World!" program, which makes plank Turing complete.
+
+make prog be "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."
+make tape be list of 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+make ptr be 0
+make pc be 0
+make n be size of prog
+
+to matching with from, step
+  make depth be 0
+  make i be from
+  while true
+    make c be prog at i
+    if c is "["
+      set depth to depth plus 1
+    done
+    if c is "]"
+      set depth to depth minus 1
+    done
+    if depth is 0
+      give i
+    done
+    set i to i plus step
+  done
+done
+
+while pc is under n
+  make c be prog at pc
+  if c is "+"
+    set tape at ptr to (tape at ptr) plus 1
+  otherwise
+    if c is "-"
+      set tape at ptr to (tape at ptr) minus 1
+    otherwise
+      if c is ">"
+        set ptr to ptr plus 1
+      otherwise
+        if c is "<"
+          set ptr to ptr minus 1
+        otherwise
+          if c is "."
+            show host "char" with (tape at ptr)
+          otherwise
+            if c is "["
+              if (tape at ptr) is 0
+                set pc to matching of pc, 1
+              done
+            otherwise
+              if c is "]"
+                if (tape at ptr) is not 0
+                  set pc to matching of pc, -1
+                done
+              done
+            done
+          done
+        done
+      done
+    done
+  done
+  set pc to pc plus 1
+done
+say ""
+`,
+    "sort": `psst sort.plk — bubble sort on a list
+make xs be list of 5, 3, 9, 1, 7, 2, 8
+make n be size of xs
+make i be 0
+while i is under n
+  make j be 0
+  while j is under n minus 1
+    if (xs at j) is over (xs at (j plus 1))
+      make t be xs at j
+      set xs at j to xs at (j plus 1)
+      set xs at (j plus 1) to t
+    done
+    set j to j plus 1
+  done
+  set i to i plus 1
+done
+say xs
+`
+  };
+
+  function drawGutter() {
+    const n = code.value.split("\n").length;
+    let s = "";
+    for (let i = 1; i <= n; i++) s += i + "\n";
+    gutter.textContent = s;
+    lines.textContent = n + (n === 1 ? " line" : " lines");
+  }
+
+  function say(text, cls) {
+    const span = document.createElement("span");
+    if (cls) span.className = cls;
+    span.textContent = text;
+    out.appendChild(span);
+  }
+
+  function setOut(text, cls) {
+    out.textContent = "";
+    if (text) say(text, cls);
+  }
+
+  function loadFromHash() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (!h) return false;
+    try {
+      code.value = atob(h);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function writeHash() {
+    try {
+      history.replaceState(null, "", "#" + btoa(unescape(encodeURIComponent(code.value))));
+    } catch (e) { /* the program is too big for a link */ }
+  }
+
+  let ready = false;
+  let runPlank = null;
+  let dumpPlank = null;
+
+  async function boot() {
+    if (typeof Go === "undefined") {
+      status.textContent = "wasm_exec.js did not load";
+      return;
+    }
+    const go = new Go();
+    const result = await WebAssembly.instantiateStreaming(fetch("plank.wasm"), go.importObject);
+    go.run(result.instance);
+    runPlank = window.plankRun;
+    dumpPlank = window.plankDump;
+    ready = true;
+    status.innerHTML = "<b>ready</b> — the compiler is loaded, press run";
+    runBtn.disabled = false;
+    run();
+  }
+
+  function run() {
+    if (!ready) return;
+    const res = runPlank(code.value);
+    out.textContent = "";
+    if (res.out) say(res.out);
+    if (!res.ok) say(res.error + "\n", "err");
+    else if (!res.out) say("(nothing printed)\n", "ok");
+    status.innerHTML = res.ok ? "<b>ok</b> — ran in this tab" : "<b>error</b>";
+    writeHash();
+  }
+
+  function dump() {
+    if (!ready) return;
+    out.textContent = "";
+    say(dumpPlank(code.value));
+    status.innerHTML = "<b>bytecode</b>";
+  }
+
+  runBtn.disabled = true;
+  runBtn.addEventListener("click", run);
+  dumpBtn.addEventListener("click", dump);
+  shareBtn.addEventListener("click", async () => {
+    writeHash();
+    try {
+      await navigator.clipboard.writeText(location.href);
+      status.innerHTML = "<b>copied</b> — the link carries the program";
+    } catch (e) {
+      status.innerHTML = "<b>link</b> — copy it from the address bar";
+    }
+  });
+
+  Object.keys(EXAMPLES).forEach((name) => {
+    const o = document.createElement("option");
+    o.value = name;
+    o.textContent = name;
+    pick.appendChild(o);
+  });
+  pick.addEventListener("change", () => {
+    if (!EXAMPLES[pick.value]) return;
+    code.value = EXAMPLES[pick.value];
+    drawGutter();
+    run();
+  });
+
+  code.addEventListener("input", drawGutter);
+  code.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const s = code.selectionStart, en = code.selectionEnd;
+      code.value = code.value.slice(0, s) + "  " + code.value.slice(en);
+      code.selectionStart = code.selectionEnd = s + 2;
+      drawGutter();
+    }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      run();
+    }
+  });
+
+  if (!loadFromHash()) code.value = EXAMPLES.fib;
+  drawGutter();
+  boot();
+})();
+</script>
+</body>
+</html>
