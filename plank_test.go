@@ -82,6 +82,8 @@ func TestSmallPrograms(t *testing.T) {
 		{"negatives", "say -3 plus 1", "-2\n"},
 		{"host now", `say (host "now") is over 0`, "true\n"},
 		{"comments", "psst this is a comment\nsay 1 psst and so is this", "1\n"},
+		{"no-argument function", "to five\n  give 5\ndone\nsay five", "5\n"},
+		{"expression statement", "to five\n  give 5\ndone\nfive\nsay \"done\"", "done\n"},
 		{"if otherwise", "if false\n  say 1\notherwise\n  say 2\ndone", "2\n"},
 	}
 
@@ -169,5 +171,40 @@ func TestGlobalsStartEmpty(t *testing.T) {
 	}
 	if got != "3\n" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+// The browser calls a function once per frame, so the program keeps its state between calls.
+func TestCallKeepsState(t *testing.T) {
+	src := "make n be 0\nto bump with x\n  set n to n plus x\n  give n\ndone\n"
+	prog, err := Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vm := NewVM(c, hostFuncs(), &strings.Builder{})
+	if err := vm.RunMain(); err != nil {
+		t.Fatal(err)
+	}
+	if !c.HasFunc("bump") || c.HasFunc("nope") {
+		t.Fatal("HasFunc is wrong")
+	}
+	for i, want := range []string{"1", "3", "6"} {
+		v, err := vm.Call("bump", []Value{Num(float64(i + 1))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.String() != want {
+			t.Fatalf("call %d gave %s, want %s", i, v.String(), want)
+		}
+	}
+	if _, err := vm.Call("bump", nil); err == nil {
+		t.Fatal("the wrong number of arguments should fail")
+	}
+	if _, err := vm.Call("nope", nil); err == nil {
+		t.Fatal("an unknown function should fail")
 	}
 }

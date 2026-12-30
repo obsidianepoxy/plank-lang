@@ -1,0 +1,26 @@
+psst wallpaper.plk — the slow drifting dots in the strip on the page.
+
+make xs be list of 0
+make ys be list of 0
+make rs be list of 0
+make ph be list of 0
+make i be 0
+while i is under 16
+  push (host "random" times 320) to xs
+  push (host "random" times 90) to ys
+  push (14 plus host "random" times 26) to rs
+  push (host "random" times 6.28) to ph
+  set i to i plus 1
+done
+
+to frame with t
+  host "clear" with "#0b1016"
+  make j be 0
+  while j is under 16
+    make a be (t times 0.008) plus (ph at j)
+    make x be (xs at j) plus (host "cos" with a) times 26
+    make y be (ys at j) plus (host "sin" with a) times 14
+    host "circle" with x, y, (rs at j), "rgba(120,170,210,0.09)"
+    set j to j plus 1
+  done
+done

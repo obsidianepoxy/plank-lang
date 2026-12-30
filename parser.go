@@ -258,7 +258,13 @@ func (p *parser) stmt() (Stmt, error) {
 	case KTo:
 		return nil, fmt.Errorf("line %d: to starts a function — put it at the top of the file", t.Line)
 	}
-	return nil, fmt.Errorf("line %d: I cannot start a statement with %s", t.Line, t)
+
+	// anything else that is a value is a statement on its own: a call, a host call, a number
+	e, err := p.expr()
+	if err != nil {
+		return nil, err
+	}
+	return &ExprStmt{V: e, L: t.Line}, nil
 }
 
 /* ---------- expressions ---------- */

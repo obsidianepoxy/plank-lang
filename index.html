@@ -15,7 +15,8 @@
   textarea { display: block; width: 100%; box-sizing: border-box; padding: 6px;
              font-family: "Courier New", Courier, monospace; font-size: 13px; line-height: 1.45;
              border: 1px solid #808080; background: #fff; color: #000; resize: vertical; }
-  select, button { font-family: inherit; font-size: 14px; }
+  canvas { display: block; max-width: 100%; border: 1px solid #808080; background: #0b1016; }
+  select, button, input { font-family: inherit; font-size: 14px; }
   button { padding: 2px 12px; }
   label { margin-right: 4px; }
   #status { margin-left: 8px; color: #444; }
@@ -23,6 +24,7 @@
   td { padding: 2px 18px 2px 0; vertical-align: top; }
   code { font-family: "Courier New", Courier, monospace; }
   a { color: #0000ee; }
+  #picwrap { margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -42,8 +44,14 @@ This page compiles a program and runs it, here in the browser.</p>
     <option value="primes">primes</option>
     <option value="sort">sort</option>
     <option value="brainfuck">brainfuck</option>
+    <option value="rain">rain (draws)</option>
+    <option value="bounce">bounce (draws)</option>
+    <option value="stars">stars (draws)</option>
+    <option value="wave">wave (draws)</option>
+    <option value="wallpaper">wallpaper (draws)</option>
   </select>
   <button id="load" type="button">load</button>
+  &nbsp; or open a file: <input type="file" id="file" accept=".plk,text/plain" aria-label="open a .plk file">
 </p>
 
 <label for="code">program</label>
@@ -57,7 +65,19 @@ This page compiles a program and runs it, here in the browser.</p>
 </p>
 
 <label for="out">output</label>
-<textarea id="out" rows="12" readonly wrap="soft" aria-label="output"></textarea>
+<textarea id="out" rows="8" readonly wrap="soft" aria-label="output"></textarea>
+
+<div id="picwrap" hidden>
+  <label for="pic">picture</label>
+  <canvas id="pic" width="640" height="400"></canvas>
+</div>
+
+<hr>
+
+<h2>a wallpaper, written in plank</h2>
+<p>The strip below is a plank program running in a loop: a function called <code>frame</code>
+is called once for every screen refresh. <button id="wallload" type="button">open it in the editor</button></p>
+<canvas id="wall" width="640" height="90" aria-label="a plank wallpaper"></canvas>
 
 <hr>
 
@@ -75,14 +95,22 @@ This page compiles a program and runs it, here in the browser.</p>
   <tr><td><code>and or not</code></td><td>short-circuit</td></tr>
   <tr><td><code>"text"</code> &middot; <code>join a with b</code> &middot; <code>size of s</code> &middot; <code>s at 0</code></td><td>text</td></tr>
   <tr><td><code>list of 1, 2, 3</code> &middot; <code>xs at 0</code> &middot; <code>set xs at 0 to 9</code> &middot; <code>push 5 to xs</code></td><td>lists</td></tr>
-  <tr><td><code>host "now"</code></td><td>a host function: now, char, alert, prompt</td></tr>
+  <tr><td><code>host "now"</code> &middot; <code>host "random"</code> &middot; <code>host "sin" with x</code> &middot; <code>host "char" with 65</code></td><td>host functions: now, random, sin, cos, sqrt, abs, floor, char, alert, prompt</td></tr>
+  <tr><td><code>host "clear" with "#0b1016"</code></td><td>paint the picture box</td></tr>
+  <tr><td><code>host "rect" with x, y, w, h, "#fff"</code></td><td>a filled rectangle</td></tr>
+  <tr><td><code>host "circle" with x, y, r, "#fff"</code></td><td>a filled circle</td></tr>
+  <tr><td><code>host "line" with x1, y1, x2, y2, "#fff"</code></td><td>a line</td></tr>
+  <tr><td><code>host "text" with x, y, "hi", "#fff"</code></td><td>a word</td></tr>
+  <tr><td><code>host "width"</code> &middot; <code>host "height"</code></td><td>the size of the picture box</td></tr>
+  <tr><td><code>to frame with t</code></td><td>called once per frame, so a program can draw a moving picture</td></tr>
   <tr><td><code>psst &hellip;</code></td><td>a comment</td></tr>
 </table>
 
 <hr>
 
 <p>Source: <a href="https://github.com/obsidianepoxy/plank-lang">github.com/obsidianepoxy/plank-lang</a>.
-The compiler is Go, built for the browser. Ctrl+Enter runs the program, Tab indents.</p>
+The compiler is Go, built for the browser. Ctrl+Enter runs the program, Tab indents.
+Link to a program with <code>?file=examples/draw/rain.plk</code>.</p>
 
 <script src="wasm_exec.js"></script>
 <script>
@@ -97,149 +125,140 @@ The compiler is Go, built for the browser. Ctrl+Enter runs the program, Tab inde
   var dumpBtn = document.getElementById("dump");
   var linkBtn = document.getElementById("link");
   var loadBtn = document.getElementById("load");
+  var fileIn = document.getElementById("file");
+  var pic = document.getElementById("pic");
+  var picwrap = document.getElementById("picwrap");
+  var wall = document.getElementById("wall");
+  var wallLoad = document.getElementById("wallload");
 
   var EXAMPLES = {
-    fib: 'psst fib.plk — the first fifteen Fibonacci numbers\n' +
-      'to fib with n\n' +
-      '  if n is under 2\n' +
-      '    give n\n' +
-      '  done\n' +
-      '  give fib of (n minus 1) plus fib of (n minus 2)\n' +
-      'done\n' +
-      '\n' +
-      'make i be 0\n' +
-      'while i is under 15\n' +
-      '  say fib of i\n' +
-      '  set i to i plus 1\n' +
-      'done\n',
+ "fib": "psst fib.plk — the first fifteen Fibonacci numbers\nto fib with n\n  if n is under 2\n    give n\n  done\n  give fib of (n minus 1) plus fib of (n minus 2)\ndone\n\nmake i be 0\nwhile i is under 15\n  say fib of i\n  set i to i plus 1\ndone\n",
+ "fizzbuzz": "psst fizzbuzz.plk — one to thirty\nmake i be 1\nwhile i is under 31\n  if i mod 15 is 0\n    say \"fizzbuzz\"\n  otherwise\n    if i mod 3 is 0\n      say \"fizz\"\n    otherwise\n      if i mod 5 is 0\n        say \"buzz\"\n      otherwise\n        say i\n      done\n    done\n  done\n  set i to i plus 1\ndone\n",
+ "primes": "psst primes.plk — every prime under fifty\nto is_prime with n\n  if n is under 2\n    give false\n  done\n  make d be 2\n  while d times d is not over n\n    if n mod d is 0\n      give false\n    done\n    set d to d plus 1\n  done\n  give true\ndone\n\nmake n be 2\nwhile n is under 50\n  if is_prime of n\n    say n\n  done\n  set n to n plus 1\ndone\n",
+ "sort": "psst sort.plk — bubble sort on a list\nmake xs be list of 5, 3, 9, 1, 7, 2, 8\nmake n be size of xs\nmake i be 0\nwhile i is under n\n  make j be 0\n  while j is under n minus 1\n    if (xs at j) is over (xs at (j plus 1))\n      make t be xs at j\n      set xs at j to xs at (j plus 1)\n      set xs at (j plus 1) to t\n    done\n    set j to j plus 1\n  done\n  set i to i plus 1\ndone\nsay xs\n",
+ "brainfuck": "psst brainfuck.plk — a Brainfuck interpreter written in plank.\npsst That makes plank Turing complete: this runs the \"Hello World!\" program below.\n\nmake prog be \"++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.\"\nmake tape be list of 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0\nmake ptr be 0\nmake pc be 0\nmake n be size of prog\n\nto matching with from, step\n  make depth be 0\n  make i be from\n  while true\n    make c be prog at i\n    if c is \"[\"\n      set depth to depth plus 1\n    done\n    if c is \"]\"\n      set depth to depth minus 1\n    done\n    if depth is 0\n      give i\n    done\n    set i to i plus step\n  done\ndone\n\nwhile pc is under n\n  make c be prog at pc\n  if c is \"+\"\n    set tape at ptr to (tape at ptr) plus 1\n  otherwise\n    if c is \"-\"\n      set tape at ptr to (tape at ptr) minus 1\n    otherwise\n      if c is \">\"\n        set ptr to ptr plus 1\n      otherwise\n        if c is \"<\"\n          set ptr to ptr minus 1\n        otherwise\n          if c is \".\"\n            show host \"char\" with (tape at ptr)\n          otherwise\n            if c is \"[\"\n              if (tape at ptr) is 0\n                set pc to matching of pc, 1\n              done\n            otherwise\n              if c is \"]\"\n                if (tape at ptr) is not 0\n                  set pc to matching of pc, -1\n                done\n              done\n            done\n          done\n        done\n      done\n    done\n  done\n  set pc to pc plus 1\ndone\nsay \"\"\n",
+ "rain": "psst rain.plk — a quiet rain, drawn one frame at a time.\npsst Press run, then watch the picture box.\n\nmake xs be list of 0\nmake ys be list of 0\nmake sp be list of 0\nmake i be 0\nwhile i is under 90\n  push (host \"random\" times 320) to xs\n  push (host \"random\" times 200) to ys\n  push (0.8 plus host \"random\" times 3) to sp\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#0a1420\"\n  make j be 0\n  while j is under size of xs\n    make y be (ys at j) plus ((sp at j) times 4)\n    if y is over 200\n      set ys at j to 0\n      set xs at j to host \"random\" times 320\n    otherwise\n      set ys at j to y\n    done\n    host \"line\" with (xs at j), (ys at j), (xs at j) minus 1.5, (ys at j) plus 8, \"#4d7f9c\"\n    set j to j plus 1\n  done\ndone\n",
+ "bounce": "psst bounce.plk — one ball, gravity, and the floor.\n\nmake x be 160\nmake y be 40\nmake vx be 2.4\nmake vy be 0\n\nto frame with t\n  set vy to vy plus 0.4\n  set x to x plus vx\n  set y to y plus vy\n\n  if x is under 12\n    set vx to -vx\n    set x to 12\n  done\n  if x is over (host \"width\") minus 12\n    set vx to -vx\n    set x to (host \"width\") minus 12\n  done\n  if y is over (host \"height\") minus 12\n    set y to (host \"height\") minus 12\n    set vy to -vy times 0.82\n  done\n\n  host \"clear\" with \"#101418\"\n  host \"line\" with 0, (host \"height\") minus 3, (host \"width\"), (host \"height\") minus 3, \"#2b3440\"\n  host \"circle\" with x, y, 11, \"#f0b429\"\ndone\n",
+ "stars": "psst stars.plk — a slow starfield.\n\nmake xs be list of 0\nmake ys be list of 0\nmake sp be list of 0\nmake i be 0\nwhile i is under 140\n  push (host \"random\" times 320) to xs\n  push (host \"random\" times 200) to ys\n  push (0.3 plus host \"random\" times 2.2) to sp\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#05070d\"\n  make j be 0\n  while j is under size of xs\n    make x be (xs at j) minus (sp at j) times 3\n    if x is under 0\n      set x to 320\n      set ys at j to host \"random\" times 200\n    done\n    set xs at j to x\n    host \"rect\" with x, (ys at j), (sp at j) plus 0.6, (sp at j) plus 0.6, \"#c8d8e8\"\n    set j to j plus 1\n  done\ndone\n",
+ "wave": "psst wave.plk — three slow sine waves on a dark sea.\n\nto frame with t\n  host \"clear\" with \"#08131a\"\n  make w be 0\n  while w is under 3\n    make x be 0\n    make prev be 100\n    while x is under (host \"width\")\n      make a be (x times 0.02) plus (t times 0.03) plus (w times 1.4)\n      make y be 100 plus (w times 18) plus (host \"sin\" with a) times (18 minus w times 3)\n      if x is over 0\n        host \"line\" with x minus 4, prev, x, y, \"#3f7f9c\"\n      done\n      set prev to y\n      set x to x plus 4\n    done\n    set w to w plus 1\n  done\ndone\n",
+ "wallpaper": "psst wallpaper.plk — the slow drifting dots in the strip on the page.\n\nmake xs be list of 0\nmake ys be list of 0\nmake rs be list of 0\nmake ph be list of 0\nmake i be 0\nwhile i is under 16\n  push (host \"random\" times 320) to xs\n  push (host \"random\" times 90) to ys\n  push (14 plus host \"random\" times 26) to rs\n  push (host \"random\" times 6.28) to ph\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#0b1016\"\n  make j be 0\n  while j is under 16\n    make a be (t times 0.008) plus (ph at j)\n    make x be (xs at j) plus (host \"cos\" with a) times 26\n    make y be (ys at j) plus (host \"sin\" with a) times 14\n    host \"circle\" with x, y, (rs at j), \"rgba(120,170,210,0.09)\"\n    set j to j plus 1\n  done\ndone\n"
+};
 
-    fizzbuzz: 'psst fizzbuzz.plk — one to thirty\n' +
-      'make i be 1\n' +
-      'while i is under 31\n' +
-      '  if i mod 15 is 0\n' +
-      '    say "fizzbuzz"\n' +
-      '  otherwise\n' +
-      '    if i mod 3 is 0\n' +
-      '      say "fizz"\n' +
-      '    otherwise\n' +
-      '      if i mod 5 is 0\n' +
-      '        say "buzz"\n' +
-      '      otherwise\n' +
-      '        say i\n' +
-      '      done\n' +
-      '    done\n' +
-      '  done\n' +
-      '  set i to i plus 1\n' +
-      'done\n',
+  var mainId = 0;
+  var mainRaf = 0;
+  var frameNo = 0;
+  var ready = false;
 
-    primes: 'psst primes.plk — every prime under fifty\n' +
-      'to is_prime with n\n' +
-      '  if n is under 2\n' +
-      '    give false\n' +
-      '  done\n' +
-      '  make d be 2\n' +
-      '  while d times d is not over n\n' +
-      '    if n mod d is 0\n' +
-      '      give false\n' +
-      '    done\n' +
-      '    set d to d plus 1\n' +
-      '  done\n' +
-      '  give true\n' +
-      'done\n' +
-      '\n' +
-      'make n be 2\n' +
-      'while n is under 50\n' +
-      '  if is_prime of n\n' +
-      '    say n\n' +
-      '  done\n' +
-      '  set n to n plus 1\n' +
-      'done\n',
+  /* ---------- the picture box ---------- */
 
-    sort: 'psst sort.plk — bubble sort on a list\n' +
-      'make xs be list of 5, 3, 9, 1, 7, 2, 8\n' +
-      'make n be size of xs\n' +
-      'make i be 0\n' +
-      'while i is under n\n' +
-      '  make j be 0\n' +
-      '  while j is under n minus 1\n' +
-      '    if (xs at j) is over (xs at (j plus 1))\n' +
-      '      make t be xs at j\n' +
-      '      set xs at j to xs at (j plus 1)\n' +
-      '      set xs at (j plus 1) to t\n' +
-      '    done\n' +
-      '    set j to j plus 1\n' +
-      '  done\n' +
-      '  set i to i plus 1\n' +
-      'done\n' +
-      'say xs\n',
-
-    brainfuck: 'psst brainfuck.plk — a Brainfuck interpreter written in plank.\n' +
-      'psst It runs the "Hello World!" program, which makes plank Turing complete.\n' +
-      '\n' +
-      'make prog be "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."\n' +
-      'make tape be list of 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0\n' +
-      'make ptr be 0\n' +
-      'make pc be 0\n' +
-      'make n be size of prog\n' +
-      '\n' +
-      'to matching with from, step\n' +
-      '  make depth be 0\n' +
-      '  make i be from\n' +
-      '  while true\n' +
-      '    make c be prog at i\n' +
-      '    if c is "["\n' +
-      '      set depth to depth plus 1\n' +
-      '    done\n' +
-      '    if c is "]"\n' +
-      '      set depth to depth minus 1\n' +
-      '    done\n' +
-      '    if depth is 0\n' +
-      '      give i\n' +
-      '    done\n' +
-      '    set i to i plus step\n' +
-      '  done\n' +
-      'done\n' +
-      '\n' +
-      'while pc is under n\n' +
-      '  make c be prog at pc\n' +
-      '  if c is "+"\n' +
-      '    set tape at ptr to (tape at ptr) plus 1\n' +
-      '  otherwise\n' +
-      '    if c is "-"\n' +
-      '      set tape at ptr to (tape at ptr) minus 1\n' +
-      '    otherwise\n' +
-      '      if c is ">"\n' +
-      '        set ptr to ptr plus 1\n' +
-      '      otherwise\n' +
-      '        if c is "<"\n' +
-      '          set ptr to ptr minus 1\n' +
-      '        otherwise\n' +
-      '          if c is "."\n' +
-      '            show host "char" with (tape at ptr)\n' +
-      '          otherwise\n' +
-      '            if c is "["\n' +
-      '              if (tape at ptr) is 0\n' +
-      '                set pc to matching of pc, 1\n' +
-      '              done\n' +
-      '            otherwise\n' +
-      '              if c is "]"\n' +
-      '                if (tape at ptr) is not 0\n' +
-      '                  set pc to matching of pc, -1\n' +
-      '                done\n' +
-      '              done\n' +
-      '            done\n' +
-      '          done\n' +
-      '        done\n' +
-      '      done\n' +
-      '    done\n' +
-      '  done\n' +
-      '  set pc to pc plus 1\n' +
-      'done\n' +
-      'say ""\n'
+  window.plankSize = function () {
+    var c = window.plankCanvas || pic;
+    return [c.width, c.height];
   };
 
-  var runPlank = null;
-  var dumpPlank = null;
+  window.plankDraw = function (op, a, b, c, d, e) {
+    var cv = window.plankCanvas || pic;
+    var ctx = cv.getContext("2d");
+    switch (op) {
+      case "clear":
+        ctx.fillStyle = a;
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        break;
+      case "rect":
+        ctx.fillStyle = e;
+        ctx.fillRect(a, b, c, d);
+        break;
+      case "circle":
+        ctx.fillStyle = d;
+        ctx.beginPath();
+        ctx.arc(a, b, Math.max(0, c), 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case "line":
+        ctx.strokeStyle = e;
+        ctx.lineWidth = arguments[6] || 1;
+        ctx.beginPath();
+        ctx.moveTo(a, b);
+        ctx.lineTo(c, d);
+        ctx.stroke();
+        break;
+      case "text":
+        ctx.fillStyle = d;
+        ctx.font = (arguments[6] || 14) + "px monospace";
+        ctx.fillText(c, a, b);
+        break;
+    }
+  };
+
+  /* ---------- running a program ---------- */
+
+  function stopMain() {
+    if (mainRaf) cancelAnimationFrame(mainRaf);
+    mainRaf = 0;
+    if (mainId) window.plankDrop(mainId);
+    mainId = 0;
+  }
+
+  function tick() {
+    window.plankCanvas = pic;
+    var res = window.plankCall(mainId, "frame", frameNo++);
+    if (!res.ok) {
+      status.textContent = "error";
+      out.value = res.error;
+      mainRaf = 0;
+      return;
+    }
+    if (res.out) out.value += res.out;
+    mainRaf = requestAnimationFrame(tick);
+  }
+
+  function run() {
+    if (!ready) return;
+    stopMain();
+    window.plankCanvas = pic;
+    var r = window.plankNew(code.value);
+    out.value = r.out || "";
+    if (!r.ok) {
+      out.value += (out.value ? "\n" : "") + r.error;
+      status.textContent = "error";
+      return;
+    }
+    mainId = r.id;
+    if (r.hasFrame) {
+      picwrap.hidden = false;
+      frameNo = 0;
+      status.textContent = "running";
+      mainRaf = requestAnimationFrame(tick);
+    } else {
+      if (!out.value) out.value = "(nothing printed)";
+      status.textContent = "ok";
+    }
+    toHash();
+  }
+
+  function dump() {
+    if (!ready) return;
+    stopMain();
+    out.value = window.plankDump(code.value);
+    status.textContent = "bytecode";
+  }
+
+  /* ---------- the wallpaper ---------- */
+
+  function startWallpaper() {
+    window.plankCanvas = wall;
+    var r = window.plankNew(EXAMPLES.wallpaper);
+    if (!r.ok || !r.hasFrame) return;
+    var id = r.id;
+    var t = 0;
+    (function loop() {
+      window.plankCanvas = wall;
+      window.plankCall(id, "frame", t++);
+      requestAnimationFrame(loop);
+    })();
+  }
+
+  /* ---------- the link in the address bar ---------- */
 
   function fromHash() {
     var h = location.hash.slice(1);
@@ -258,26 +277,13 @@ The compiler is Go, built for the browser. Ctrl+Enter runs the program, Tab inde
     } catch (e) { /* too long for a link */ }
   }
 
-  function run() {
-    if (!runPlank) return;
-    var r = runPlank(code.value);
-    out.value = r.out || "";
-    if (!r.ok) out.value += (out.value ? "\n" : "") + r.error;
-    else if (!r.out) out.value = "(nothing printed)";
-    status.textContent = r.ok ? "ok" : "error";
-    toHash();
-  }
-
-  function dump() {
-    if (!dumpPlank) return;
-    out.value = dumpPlank(code.value);
-    status.textContent = "bytecode";
-  }
+  /* ---------- the buttons ---------- */
 
   runBtn.disabled = true;
   dumpBtn.disabled = true;
   runBtn.onclick = run;
   dumpBtn.onclick = dump;
+
   linkBtn.onclick = function () {
     toHash();
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -290,16 +296,30 @@ The compiler is Go, built for the browser. Ctrl+Enter runs the program, Tab inde
       status.textContent = "the link is in the address bar";
     }
   };
-  loadBtn.onclick = function () {
-    var name = pick.value;
+
+  function loadExample(name) {
     if (!EXAMPLES[name]) return;
     code.value = EXAMPLES[name];
     run();
+  }
+
+  loadBtn.onclick = function () { loadExample(pick.value); };
+  pick.onchange = function () { loadExample(pick.value); };
+  wallLoad.onclick = function () {
+    pick.value = "wallpaper";
+    loadExample("wallpaper");
+    window.scrollTo(0, 0);
   };
-  pick.onchange = function () {
-    if (!EXAMPLES[pick.value]) return;
-    code.value = EXAMPLES[pick.value];
-    run();
+
+  fileIn.onchange = function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      code.value = String(reader.result);
+      run();
+    };
+    reader.readAsText(f);
   };
 
   code.addEventListener("keydown", function (e) {
@@ -315,7 +335,27 @@ The compiler is Go, built for the browser. Ctrl+Enter runs the program, Tab inde
     }
   });
 
-  if (!fromHash()) code.value = EXAMPLES.fib;
+  /* ---------- boot ---------- */
+
+  function start() {
+    var q = new URLSearchParams(location.search).get("file");
+    if (q) {
+      fetch(q).then(function (r) {
+        if (!r.ok) throw new Error(r.status + " " + r.statusText);
+        return r.text();
+      }).then(function (text) {
+        code.value = text;
+        run();
+      }).catch(function (err) {
+        status.textContent = "could not open " + q + ": " + err.message;
+        code.value = EXAMPLES.fib;
+        run();
+      });
+      return;
+    }
+    if (!fromHash()) code.value = EXAMPLES.fib;
+    run();
+  }
 
   function boot() {
     if (typeof Go === "undefined") {
@@ -325,12 +365,12 @@ The compiler is Go, built for the browser. Ctrl+Enter runs the program, Tab inde
     var go = new Go();
     WebAssembly.instantiateStreaming(fetch("plank.wasm"), go.importObject).then(function (result) {
       go.run(result.instance);
-      runPlank = window.plankRun;
-      dumpPlank = window.plankDump;
+      ready = true;
       runBtn.disabled = false;
       dumpBtn.disabled = false;
       status.textContent = "ready";
-      run();
+      startWallpaper();
+      start();
     }).catch(function (err) {
       status.textContent = "the compiler did not load: " + err;
     });

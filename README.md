@@ -54,12 +54,57 @@ go build -o plank .
 ./plank repl                     # type a line, run it
 ```
 
+## Drawing
+
+Inside the browser the host functions include a small canvas API, so a program can paint:
+
+| host call | what it draws |
+| --- | --- |
+| `host "clear" with "#0b1016"` | fill the box with a colour |
+| `host "rect" with x, y, w, h, "#fff"` | a filled rectangle |
+| `host "circle" with x, y, r, "#fff"` | a filled circle |
+| `host "line" with x1, y1, x2, y2, "#fff"` | a line |
+| `host "text" with x, y, "hi", "#fff"` | a word |
+| `host "width"` · `host "height"` | the size of the box |
+
+and a few numbers: `host "random"`, `host "sin" with x`, `host "cos" with x`, `host "sqrt" with x`,
+`host "abs" with x`, `host "floor" with x`.
+
+A program that defines **`to frame with t`** is called once for every screen refresh, so it can
+draw a moving picture — `t` counts the frames. `examples/draw/` has five of them: rain, bounce,
+stars, wave, and the wallpaper that runs in the strip on the page.
+
+```
+psst bounce.plk — one ball, gravity, and the floor.
+make x be 160
+make y be 40
+make vx be 2.4
+make vy be 0
+
+to frame with t
+  set vy to vy plus 0.4
+  set x to x plus vx
+  set y to y plus vy
+  if y is over (host "height") minus 12
+    set y to (host "height") minus 12
+    set vy to -vy times 0.82
+  done
+  host "clear" with "#101418"
+  host "circle" with x, y, 11, "#f0b429"
+done
+```
+
 ## In the browser
 
 `plank.wasm` is the same compiler built with `GOOS=js GOARCH=wasm`. `index.html` is a plain
-page: a text box for the program, a text box for the output, a `run` button, a `dump`
-button, five examples to load, and a link that carries the whole program in the URL hash
-so you can send someone a running program.
+page: a text box for the program, a text box for the output, a picture box when the program
+draws, a `run` button, a `dump` button, ten examples to load, and a link that carries the whole
+program in the URL hash so you can send someone a running program.
+
+- **Open a `.plk` file** with the file picker on the page, or link to one with
+  `?file=examples/draw/rain.plk`.
+- **The wallpaper** at the bottom of the page is a plank program (`examples/draw/wallpaper.plk`)
+  that the page calls once per frame, like any other drawing example.
 
 ```sh
 GOOS=js GOARCH=wasm go build -o plank.wasm .
@@ -95,7 +140,8 @@ node site-check.js     # the playground in a real browser (needs puppeteer-core 
 
 `examples/` holds seven programs with their expected output in `.out` files: hello, fib,
 fizzbuzz, primes, gcd, bubble sort — and **brainfuck.plk**, a Brainfuck interpreter written
-in plank. That last one is the proof that the language is Turing complete: it runs a real
+in plank. `examples/draw/` holds the five drawing programs; they need a canvas, so the
+browser check runs them. That last one is the proof that the language is Turing complete: it runs a real
 Brainfuck program and prints `Hello World!`.
 
 The error tests check the message and the line number for the things that go wrong: an

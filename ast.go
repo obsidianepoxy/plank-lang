@@ -112,6 +112,11 @@ type ShowStmt struct {
 	V Expr
 	L int
 }
+type ExprStmt struct {
+	V Expr
+	L int
+}
+
 type SetAtStmt struct {
 	Name string
 	I    Expr
@@ -134,6 +139,7 @@ func (s *GiveStmt) Line() int  { return s.L }
 func (s *BailStmt) Line() int  { return s.L }
 func (s *ShowStmt) Line() int  { return s.L }
 func (s *SetAtStmt) Line() int { return s.L }
+func (s *ExprStmt) Line() int  { return s.L }
 func (s *PushStmt) Line() int  { return s.L }
 
 // Program is a whole file.

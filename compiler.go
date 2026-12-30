@@ -124,6 +124,12 @@ func (cc *compiler) stmt(s Stmt) error {
 		}
 		cc.emit(OpStoreGlobal, cc.globalIdx(s.Name), 0, s.L)
 
+	case *ExprStmt:
+		if err := cc.expr(s.V); err != nil {
+			return err
+		}
+		cc.emit(OpPop, 0, 0, s.L)
+
 	case *SayStmt:
 		if err := cc.expr(s.V); err != nil {
 			return err
@@ -268,6 +274,13 @@ func (cc *compiler) expr(e Expr) error {
 		if cc.hasGlobal(e.Name) {
 			cc.emit(OpLoadGlobal, cc.globalIdx(e.Name), 0, e.L)
 			return nil
+		}
+		// a function that takes nothing can be called by its name alone
+		for i, f := range cc.c.Funcs {
+			if f.Name == e.Name && f.Params == 0 {
+				cc.emit(OpCall, i, 0, e.L)
+				return nil
+			}
 		}
 		return fmt.Errorf("line %d: I have never heard of %s", e.L, e.Name)
 

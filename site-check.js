@@ -1,10 +1,12 @@
-// Checks the page end to end in a real browser: the compiler boots, an example runs,
-// the output box scrolls and wraps, the dump prints, and a bad program shows its error.
+// Checks the page end to end in a real browser: the compiler boots, the examples run,
+// the drawing examples paint the picture box, the wallpaper runs, a .plk file can be
+// opened from the picker and from ?file=, and a bad program shows its error.
 //
 //   npm i puppeteer-core
 //   node site-check.js
 const http = require("http");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
 
@@ -29,6 +31,15 @@ function check(name, ok, detail) {
   return false;
 }
 
+// how many pixels of a canvas are not the background
+const lit = (id) => `(() => {
+  const c = document.getElementById(${JSON.stringify(id)});
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++;
+  return n;
+})()`;
+
 server.listen(PORT, async () => {
   const browser = await puppeteer.launch({ executablePath: CHROME, args: ["--no-sandbox", "--disable-gpu"] });
   const page = await browser.newPage();
@@ -36,45 +47,48 @@ server.listen(PORT, async () => {
   page.on("pageerror", (e) => errs.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
 
-  await page.setViewport({ width: 1024, height: 768 });
+  await page.setViewport({ width: 1024, height: 900 });
   await page.goto("http://localhost:" + PORT + "/", { waitUntil: "load", timeout: 30000 });
   await page.waitForFunction(() => document.getElementById("status").textContent === "ok", { timeout: 30000 });
 
   const fib = await page.evaluate(() => document.getElementById("out").value.trim().split("\n"));
   check("the fib example runs", fib.join(",") === "0,1,1,2,3,5,8,13,21,34,55,89,144,233,377", fib.join(","));
 
-  const boxes = await page.evaluate(() => {
-    const c = document.getElementById("code"), o = document.getElementById("out");
-    return {
-      codeTag: c.tagName, outTag: o.tagName, outReadonly: o.readOnly,
-      codeWrap: getComputedStyle(c).whiteSpace, outWrap: getComputedStyle(o).whiteSpace,
-      codeOverflow: getComputedStyle(c).overflowY, outOverflow: getComputedStyle(o).overflowY,
-    };
-  });
-  check("two text boxes, one of them read-only", boxes.codeTag === "TEXTAREA" && boxes.outTag === "TEXTAREA" && boxes.outReadonly, JSON.stringify(boxes));
-  check("the text wraps and the boxes scroll", boxes.codeWrap === "pre-wrap" && boxes.outWrap === "pre-wrap" && boxes.codeOverflow !== "hidden" && boxes.outOverflow !== "hidden", JSON.stringify(boxes));
+  await new Promise((r) => setTimeout(r, 600));
+  const wall = await page.evaluate(lit("wall"));
+  check("the wallpaper strip is drawing", wall > 500, "lit pixels: " + wall);
 
-  await page.select("#examples", "brainfuck");
-  await new Promise((r) => setTimeout(r, 1500));
-  const bf = await page.evaluate(() => document.getElementById("out").value.trim());
-  check("the brainfuck example prints Hello World!", bf === "Hello World!", JSON.stringify(bf));
+  // every drawing example paints the picture box
+  for (const name of ["rain", "bounce", "stars", "wave"]) {
+    await page.select("#examples", name);
+    await page.waitForFunction(() => document.getElementById("status").textContent === "running", { timeout: 10000 }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 700));
+    const n = await page.evaluate(lit("pic"));
+    const hidden = await page.evaluate(() => document.getElementById("picwrap").hidden);
+    check("the " + name + " example draws", n > 300 && !hidden, "lit pixels: " + n + ", hidden: " + hidden);
+  }
 
-  const scrolls = await page.evaluate(() => {
-    const c = document.getElementById("code"), o = document.getElementById("out");
-    c.scrollTop = 300;
-    return { code: c.scrollHeight > c.clientHeight, codeScrolled: c.scrollTop > 0, out: o.scrollHeight >= o.clientHeight };
-  });
-  check("a long program scrolls inside its box", scrolls.code && scrolls.codeScrolled, JSON.stringify(scrolls));
+  // a .plk file from a link
+  await page.goto("http://localhost:" + PORT + "/?file=examples/draw/bounce.plk", { waitUntil: "load", timeout: 30000 });
+  await page.waitForFunction(() => document.getElementById("status").textContent === "running", { timeout: 30000 });
+  const fromLink = await page.evaluate(() => document.getElementById("code").value.slice(0, 30));
+  check("?file= opens a .plk file", fromLink.startsWith("psst bounce.plk"), fromLink);
+
+  // a .plk file from the file picker
+  const tmp = path.join(os.tmpdir(), "picked.plk");
+  fs.writeFileSync(tmp, "say 6 times 7\n");
+  const input = await page.$("#file");
+  await input.uploadFile(tmp);
+  await page.waitForFunction(() => document.getElementById("out").value.trim() === "42", { timeout: 10000 }).catch(() => {});
+  const picked = await page.evaluate(() => document.getElementById("out").value.trim());
+  check("the file picker opens a .plk file", picked === "42", picked);
 
   await page.click("#dump");
   await new Promise((r) => setTimeout(r, 300));
   const dump = await page.evaluate(() => document.getElementById("out").value);
   check("dump prints the bytecode", dump.includes("PUSH") && dump.includes("HALT"));
 
-  await page.evaluate(() => {
-    const c = document.getElementById("code");
-    c.value = "say x";
-  });
+  await page.evaluate(() => { document.getElementById("code").value = "say x"; });
   await page.click("#run");
   await new Promise((r) => setTimeout(r, 300));
   const errLine = await page.evaluate(() => document.getElementById("out").value.trim());

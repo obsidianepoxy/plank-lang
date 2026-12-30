@@ -1,0 +1,27 @@
+psst stars.plk — a slow starfield.
+
+make xs be list of 0
+make ys be list of 0
+make sp be list of 0
+make i be 0
+while i is under 140
+  push (host "random" times 320) to xs
+  push (host "random" times 200) to ys
+  push (0.3 plus host "random" times 2.2) to sp
+  set i to i plus 1
+done
+
+to frame with t
+  host "clear" with "#05070d"
+  make j be 0
+  while j is under size of xs
+    make x be (xs at j) minus (sp at j) times 3
+    if x is under 0
+      set x to 320
+      set ys at j to host "random" times 200
+    done
+    set xs at j to x
+    host "rect" with x, (ys at j), (sp at j) plus 0.6, (sp at j) plus 0.6, "#c8d8e8"
+    set j to j plus 1
+  done
+done

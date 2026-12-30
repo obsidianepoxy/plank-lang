@@ -1,0 +1,29 @@
+psst rain.plk — a quiet rain, drawn one frame at a time.
+psst Press run, then watch the picture box.
+
+make xs be list of 0
+make ys be list of 0
+make sp be list of 0
+make i be 0
+while i is under 90
+  push (host "random" times 320) to xs
+  push (host "random" times 200) to ys
+  push (0.8 plus host "random" times 3) to sp
+  set i to i plus 1
+done
+
+to frame with t
+  host "clear" with "#0a1420"
+  make j be 0
+  while j is under size of xs
+    make y be (ys at j) plus ((sp at j) times 4)
+    if y is over 200
+      set ys at j to 0
+      set xs at j to host "random" times 320
+    otherwise
+      set ys at j to y
+    done
+    host "line" with (xs at j), (ys at j), (xs at j) minus 1.5, (ys at j) plus 8, "#4d7f9c"
+    set j to j plus 1
+  done
+done

@@ -1,0 +1,29 @@
+psst bounce.plk — one ball, gravity, and the floor.
+
+make x be 160
+make y be 40
+make vx be 2.4
+make vy be 0
+
+to frame with t
+  set vy to vy plus 0.4
+  set x to x plus vx
+  set y to y plus vy
+
+  if x is under 12
+    set vx to -vx
+    set x to 12
+  done
+  if x is over (host "width") minus 12
+    set vx to -vx
+    set x to (host "width") minus 12
+  done
+  if y is over (host "height") minus 12
+    set y to (host "height") minus 12
+    set vy to -vy times 0.82
+  done
+
+  host "clear" with "#101418"
+  host "line" with 0, (host "height") minus 3, (host "width"), (host "height") minus 3, "#2b3440"
+  host "circle" with x, y, 11, "#f0b429"
+done

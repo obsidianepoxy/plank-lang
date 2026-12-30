@@ -1,0 +1,20 @@
+psst wave.plk — three slow sine waves on a dark sea.
+
+to frame with t
+  host "clear" with "#08131a"
+  make w be 0
+  while w is under 3
+    make x be 0
+    make prev be 100
+    while x is under (host "width")
+      make a be (x times 0.02) plus (t times 0.03) plus (w times 1.4)
+      make y be 100 plus (w times 18) plus (host "sin" with a) times (18 minus w times 3)
+      if x is over 0
+        host "line" with x minus 4, prev, x, y, "#3f7f9c"
+      done
+      set prev to y
+      set x to x plus 4
+    done
+    set w to w plus 1
+  done
+done
