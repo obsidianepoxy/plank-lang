@@ -1,0 +1,14 @@
+psst orbit.plk — a moon going round, and a line back to the middle.
+
+to frame with t
+  host "clear" with "#080d12"
+  make cx be (host "width") over 2
+  make cy be (host "height") over 2
+  make r be (host "height") times 0.3
+  make a be t times 0.02
+  make x be cx plus (host "cos" with a) times r
+  make y be cy plus (host "sin" with a) times r
+  host "line" with cx, cy, x, y, "#22303c"
+  host "circle" with cx, cy, 24, "#f0b429"
+  host "circle" with x, y, 8, "#8fd7ff"
+done

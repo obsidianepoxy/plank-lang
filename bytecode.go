@@ -37,6 +37,10 @@ const (
 	OpHost
 	OpShow
 	OpSetIndex
+	OpNote
+	OpWhy
+	OpRemember
+	OpRewind
 	OpHalt
 )
 
@@ -47,7 +51,8 @@ var opNames = map[Op]string{
 	OpLt: "LT", OpGt: "GT", OpJump: "JUMP", OpJumpIfFalse: "JUMP_IF_FALSE",
 	OpJumpIfFalseKeep: "JUMP_IF_FALSE_KEEP", OpJumpIfTrueKeep: "JUMP_IF_TRUE_KEEP",
 	OpPrint: "PRINT", OpCall: "CALL", OpRet: "RET", OpMakeList: "LIST", OpIndex: "INDEX",
-	OpSize: "SIZE", OpPushTo: "PUSH_TO", OpJoin: "JOIN", OpHost: "HOST", OpShow: "SHOW", OpSetIndex: "SET_INDEX", OpHalt: "HALT",
+	OpSize: "SIZE", OpPushTo: "PUSH_TO", OpJoin: "JOIN", OpHost: "HOST", OpShow: "SHOW", OpSetIndex: "SET_INDEX", OpNote: "NOTE", OpWhy: "WHY",
+	OpRemember: "REMEMBER", OpRewind: "REWIND", OpHalt: "HALT",
 }
 
 type Instr struct {
@@ -95,6 +100,8 @@ func (c *Compiled) Disassemble() string {
 			line += fmt.Sprintf(" argc=%d", in.Arg)
 		case OpMakeList:
 			line += fmt.Sprintf(" %d", in.Arg)
+		case OpNote:
+			line += fmt.Sprintf(" %d ; %q", in.Arg, c.Consts[in.Arg].Str)
 		}
 		out += line + "\n"
 	}

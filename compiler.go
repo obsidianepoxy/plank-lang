@@ -178,6 +178,15 @@ func (cc *compiler) stmt(s Stmt) error {
 		}
 		cc.emit(OpRet, 0, 0, s.L)
 
+	case *WhyStmt:
+		cc.emit(OpWhy, 0, 0, s.L)
+
+	case *RememberStmt:
+		cc.emit(OpRemember, 0, 0, s.L)
+
+	case *RewindStmt:
+		cc.emit(OpRewind, 0, 0, s.L)
+
 	case *BailStmt:
 		if len(cc.loopEnds) == 0 {
 			return fmt.Errorf("line %d: bail only works inside a while", s.L)
@@ -210,6 +219,9 @@ func (cc *compiler) stmt(s Stmt) error {
 		if err := cc.expr(s.Cond); err != nil {
 			return err
 		}
+		if s.Reason != "" {
+			cc.emit(OpNote, cc.constIdx(Str(s.Reason)), 0, s.L)
+		}
 		jf := cc.emit(OpJumpIfFalse, 0, 0, s.L)
 		for _, t := range s.Then {
 			if err := cc.stmt(t); err != nil {
@@ -233,6 +245,9 @@ func (cc *compiler) stmt(s Stmt) error {
 		start := len(cc.c.Code)
 		if err := cc.expr(s.Cond); err != nil {
 			return err
+		}
+		if s.Reason != "" {
+			cc.emit(OpNote, cc.constIdx(Str(s.Reason)), 0, s.L)
 		}
 		jf := cc.emit(OpJumpIfFalse, 0, 0, s.L)
 		cc.loopEnds = append(cc.loopEnds, nil)

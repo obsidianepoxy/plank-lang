@@ -87,15 +87,17 @@ type SayStmt struct {
 	L int
 }
 type IfStmt struct {
-	Cond Expr
-	Then []Stmt
-	Else []Stmt
-	L    int
+	Cond   Expr
+	Reason string
+	Then   []Stmt
+	Else   []Stmt
+	L      int
 }
 type WhileStmt struct {
-	Cond Expr
-	Body []Stmt
-	L    int
+	Cond   Expr
+	Reason string
+	Body   []Stmt
+	L      int
 }
 type FuncDecl struct {
 	Name   string
@@ -112,6 +114,10 @@ type ShowStmt struct {
 	V Expr
 	L int
 }
+type WhyStmt struct{ L int }
+type RememberStmt struct{ L int }
+type RewindStmt struct{ L int }
+
 type ExprStmt struct {
 	V Expr
 	L int
@@ -140,6 +146,9 @@ func (s *BailStmt) Line() int  { return s.L }
 func (s *ShowStmt) Line() int  { return s.L }
 func (s *SetAtStmt) Line() int { return s.L }
 func (s *ExprStmt) Line() int  { return s.L }
+func (s *WhyStmt) Line() int     { return s.L }
+func (s *RememberStmt) Line() int { return s.L }
+func (s *RewindStmt) Line() int   { return s.L }
 func (s *PushStmt) Line() int  { return s.L }
 
 // Program is a whole file.

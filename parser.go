@@ -123,6 +123,18 @@ func (p *parser) block() ([]Stmt, TokKind, error) {
 	}
 }
 
+// because "a reason" may follow the condition of an if or a while.
+func (p *parser) because() (string, error) {
+	if !p.at(KBecause) {
+		return "", nil
+	}
+	p.take()
+	if !p.at(TString) {
+		return "", fmt.Errorf("line %d: because wants a reason in quotes", p.peek().Line)
+	}
+	return p.take().Text, nil
+}
+
 func (p *parser) stmt() (Stmt, error) {
 	t := p.peek()
 	switch t.Kind {
@@ -199,6 +211,18 @@ func (p *parser) stmt() (Stmt, error) {
 		p.take()
 		return &BailStmt{L: t.Line}, nil
 
+	case KWhy:
+		p.take()
+		return &WhyStmt{L: t.Line}, nil
+
+	case KRemember:
+		p.take()
+		return &RememberStmt{L: t.Line}, nil
+
+	case KRewind:
+		p.take()
+		return &RewindStmt{L: t.Line}, nil
+
 	case KPush:
 		p.take()
 		e, err := p.expr()
@@ -220,6 +244,10 @@ func (p *parser) stmt() (Stmt, error) {
 		if err != nil {
 			return nil, err
 		}
+		reason, err := p.because()
+		if err != nil {
+			return nil, err
+		}
 		if err := p.endOfLine(); err != nil {
 			return nil, err
 		}
@@ -227,7 +255,7 @@ func (p *parser) stmt() (Stmt, error) {
 		if err != nil {
 			return nil, err
 		}
-		s := &IfStmt{Cond: cond, Then: then, L: t.Line}
+		s := &IfStmt{Cond: cond, Reason: reason, Then: then, L: t.Line}
 		if stop == KOtherwise {
 			elseBody, stop2, err := p.block()
 			if err != nil {
@@ -246,6 +274,10 @@ func (p *parser) stmt() (Stmt, error) {
 		if err != nil {
 			return nil, err
 		}
+		reason, err := p.because()
+		if err != nil {
+			return nil, err
+		}
 		if err := p.endOfLine(); err != nil {
 			return nil, err
 		}
@@ -253,7 +285,7 @@ func (p *parser) stmt() (Stmt, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &WhileStmt{Cond: cond, Body: body, L: t.Line}, nil
+		return &WhileStmt{Cond: cond, Reason: reason, Body: body, L: t.Line}, nil
 
 	case KTo:
 		return nil, fmt.Errorf("line %d: to starts a function — put it at the top of the file", t.Line)

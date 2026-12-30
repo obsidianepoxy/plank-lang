@@ -41,9 +41,57 @@ start with `psst`, and the words are English.
 | lists | `list of 1, 2, 3`, `xs at 0`, `set xs at 0 to 9`, `push 5 to xs`, `size of xs` |
 | the outside | `host "name" with a, b` — a host function registered by whoever embeds plank |
 | a comment | `psst everything after this word is ignored` |
+| a reason on a condition | `if x is under 3 because "the base case"` … `why` prints the last decision and its reason |
+| a checkpoint | `remember` saves every name, `rewind` puts them all back |
 
 `of` and `at` bind tight: `fib of n plus 1` is `(fib of n) + 1`; use brackets for
 `fib of (n minus 1)`.
+
+## Two things other languages do not have
+
+**A condition can carry its reason.** Write `because "…"` after the condition of an `if` or a
+`while`, and the language keeps it: every time that condition is tested the reason and its
+answer are recorded, and the statement `why` prints the last one.
+
+```
+if n is under 2 because "the base case"
+  give n
+done
+why
+```
+
+```
+line 4: the base case — false
+```
+
+It is a trace that is part of the grammar rather than a debugger: the explanation lives in the
+program, next to the test it explains.
+
+**A program can put its own state back.** `remember` saves a copy of every named value,
+`rewind` restores the most recent copy — in the middle of a run, as an ordinary statement.
+Nothing is re-executed and nothing is undone by the host; the VM restores the whole set of
+names at once.
+
+```
+make x be 1
+remember
+set x to 99
+say x        psst 99
+rewind
+say x        psst 1
+```
+
+## Maths
+
+The host library is shared by the browser and the command line:
+
+`pi`, `e`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sqrt`, `cbrt`, `pow`, `hypot`,
+`exp`, `log`, `log10`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `random`
+
+```
+say host "sin" with (host "pi") over 2
+say host "pow" with 2, 10
+```
 
 ## Run it
 

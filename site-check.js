@@ -58,14 +58,23 @@ server.listen(PORT, async () => {
   const wall = await page.evaluate(lit("wall"));
   check("the wallpaper strip is drawing", wall > 500, "lit pixels: " + wall);
 
+  // the picture box is there from the start and fills the page width
+  const box = await page.evaluate(() => {
+    const c = document.getElementById("pic");
+    const r = c.getBoundingClientRect();
+    return { visible: c.offsetParent !== null, css: Math.round(r.width), bitmap: c.width, wrap: document.body.clientWidth };
+  });
+  check("the picture box is always visible and full width",
+    box.visible && box.css >= box.wrap - 40 && Math.abs(box.bitmap - box.css) <= 2, JSON.stringify(box));
+
   // every drawing example paints the picture box
-  for (const name of ["rain", "bounce", "stars", "wave"]) {
+  for (const name of ["rain", "bounce", "stars", "wave", "orbit"]) {
     await page.select("#examples", name);
     await page.waitForFunction(() => document.getElementById("status").textContent === "running", { timeout: 10000 }).catch(() => {});
     await new Promise((r) => setTimeout(r, 700));
     const n = await page.evaluate(lit("pic"));
-    const hidden = await page.evaluate(() => document.getElementById("picwrap").hidden);
-    check("the " + name + " example draws", n > 300 && !hidden, "lit pixels: " + n + ", hidden: " + hidden);
+    const shown = await page.evaluate(() => document.getElementById("pic").offsetParent !== null);
+    check("the " + name + " example draws", n > 300 && shown, "lit pixels: " + n);
   }
 
   // a .plk file from a link

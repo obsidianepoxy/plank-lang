@@ -45,6 +45,10 @@ const (
 	KNothing
 	KHost
 	KShow
+	KBecause
+	KWhy
+	KRemember
+	KRewind
 )
 
 // comparison kinds used by the parser (they share words with other tokens)
@@ -62,7 +66,7 @@ var keywords = map[string]TokKind{
 	"and": KAnd, "or": KOr, "not": KNot, "is": KIs, "under": KUnder,
 	"over": KOver, "plus": KPlus, "minus": KMinus, "times": KTimes,
 	"mod": KMod, "true": KTrue, "false": KFalse, "nothing": KNothing,
-	"host": KHost, "show": KShow,
+	"host": KHost, "show": KShow, "because": KBecause, "why": KWhy, "remember": KRemember, "rewind": KRewind,
 }
 
 var keywordText = map[TokKind]string{
@@ -73,7 +77,7 @@ var keywordText = map[TokKind]string{
 	KAnd: "and", KOr: "or", KNot: "not", KIs: "is", KUnder: "under",
 	KOver: "over", KPlus: "plus", KMinus: "minus", KTimes: "times",
 	KMod: "mod", KTrue: "true", KFalse: "false", KNothing: "nothing",
-	KHost: "host", KShow: "show",
+	KHost: "host", KShow: "show", KBecause: "because", KWhy: "why", KRemember: "remember", KRewind: "rewind",
 }
 
 type Token struct {

@@ -15,7 +15,7 @@
   textarea { display: block; width: 100%; box-sizing: border-box; padding: 6px;
              font-family: "Courier New", Courier, monospace; font-size: 13px; line-height: 1.45;
              border: 1px solid #808080; background: #fff; color: #000; resize: vertical; }
-  canvas { display: block; max-width: 100%; border: 1px solid #808080; background: #0b1016; }
+  canvas { display: block; width: 100%; height: auto; border: 1px solid #808080; background: #0b1016; }
   select, button, input { font-family: inherit; font-size: 14px; }
   button { padding: 2px 12px; }
   label { margin-right: 4px; }
@@ -48,6 +48,7 @@ This page compiles a program and runs it, here in the browser.</p>
     <option value="bounce">bounce (draws)</option>
     <option value="stars">stars (draws)</option>
     <option value="wave">wave (draws)</option>
+    <option value="orbit">orbit (draws)</option>
     <option value="wallpaper">wallpaper (draws)</option>
   </select>
   <button id="load" type="button">load</button>
@@ -67,9 +68,9 @@ This page compiles a program and runs it, here in the browser.</p>
 <label for="out">output</label>
 <textarea id="out" rows="8" readonly wrap="soft" aria-label="output"></textarea>
 
-<div id="picwrap" hidden>
+<div id="picwrap">
   <label for="pic">picture</label>
-  <canvas id="pic" width="640" height="400"></canvas>
+  <canvas id="pic" width="640" height="400" data-ratio="0.5" aria-label="the picture box"></canvas>
 </div>
 
 <hr>
@@ -77,7 +78,7 @@ This page compiles a program and runs it, here in the browser.</p>
 <h2>a wallpaper, written in plank</h2>
 <p>The strip below is a plank program running in a loop: a function called <code>frame</code>
 is called once for every screen refresh. <button id="wallload" type="button">open it in the editor</button></p>
-<canvas id="wall" width="640" height="90" aria-label="a plank wallpaper"></canvas>
+<canvas id="wall" width="640" height="90" data-ratio="0.140625" aria-label="a plank wallpaper"></canvas>
 
 <hr>
 
@@ -95,7 +96,11 @@ is called once for every screen refresh. <button id="wallload" type="button">ope
   <tr><td><code>and or not</code></td><td>short-circuit</td></tr>
   <tr><td><code>"text"</code> &middot; <code>join a with b</code> &middot; <code>size of s</code> &middot; <code>s at 0</code></td><td>text</td></tr>
   <tr><td><code>list of 1, 2, 3</code> &middot; <code>xs at 0</code> &middot; <code>set xs at 0 to 9</code> &middot; <code>push 5 to xs</code></td><td>lists</td></tr>
-  <tr><td><code>host "now"</code> &middot; <code>host "random"</code> &middot; <code>host "sin" with x</code> &middot; <code>host "char" with 65</code></td><td>host functions: now, random, sin, cos, sqrt, abs, floor, char, alert, prompt</td></tr>
+  <tr><td><code>host "sin" with x</code> &middot; <code>host "pow" with 2, 10</code> &middot; <code>host "pi"</code></td><td>maths: pi, e, sin, cos, tan, asin, acos, atan, atan2, sqrt, cbrt, pow, hypot, exp, log, log10, abs, floor, ceil, round, min, max, random</td></tr>
+  <tr><td><code>host "now"</code> &middot; <code>host "char" with 65</code> &middot; <code>host "alert" with "hi"</code></td><td>the clock, a character, a message box</td></tr>
+  <tr><td><code>if x is under 3 because "the base case"</code></td><td>a condition can carry its reason</td></tr>
+  <tr><td><code>why</code></td><td>print the last decision and the reason it gave</td></tr>
+  <tr><td><code>remember</code> &middot; <code>rewind</code></td><td>save every name, then put them all back</td></tr>
   <tr><td><code>host "clear" with "#0b1016"</code></td><td>paint the picture box</td></tr>
   <tr><td><code>host "rect" with x, y, w, h, "#fff"</code></td><td>a filled rectangle</td></tr>
   <tr><td><code>host "circle" with x, y, r, "#fff"</code></td><td>a filled circle</td></tr>
@@ -137,11 +142,12 @@ Link to a program with <code>?file=examples/draw/rain.plk</code>.</p>
  "primes": "psst primes.plk — every prime under fifty\nto is_prime with n\n  if n is under 2\n    give false\n  done\n  make d be 2\n  while d times d is not over n\n    if n mod d is 0\n      give false\n    done\n    set d to d plus 1\n  done\n  give true\ndone\n\nmake n be 2\nwhile n is under 50\n  if is_prime of n\n    say n\n  done\n  set n to n plus 1\ndone\n",
  "sort": "psst sort.plk — bubble sort on a list\nmake xs be list of 5, 3, 9, 1, 7, 2, 8\nmake n be size of xs\nmake i be 0\nwhile i is under n\n  make j be 0\n  while j is under n minus 1\n    if (xs at j) is over (xs at (j plus 1))\n      make t be xs at j\n      set xs at j to xs at (j plus 1)\n      set xs at (j plus 1) to t\n    done\n    set j to j plus 1\n  done\n  set i to i plus 1\ndone\nsay xs\n",
  "brainfuck": "psst brainfuck.plk — a Brainfuck interpreter written in plank.\npsst That makes plank Turing complete: this runs the \"Hello World!\" program below.\n\nmake prog be \"++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.\"\nmake tape be list of 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0\nmake ptr be 0\nmake pc be 0\nmake n be size of prog\n\nto matching with from, step\n  make depth be 0\n  make i be from\n  while true\n    make c be prog at i\n    if c is \"[\"\n      set depth to depth plus 1\n    done\n    if c is \"]\"\n      set depth to depth minus 1\n    done\n    if depth is 0\n      give i\n    done\n    set i to i plus step\n  done\ndone\n\nwhile pc is under n\n  make c be prog at pc\n  if c is \"+\"\n    set tape at ptr to (tape at ptr) plus 1\n  otherwise\n    if c is \"-\"\n      set tape at ptr to (tape at ptr) minus 1\n    otherwise\n      if c is \">\"\n        set ptr to ptr plus 1\n      otherwise\n        if c is \"<\"\n          set ptr to ptr minus 1\n        otherwise\n          if c is \".\"\n            show host \"char\" with (tape at ptr)\n          otherwise\n            if c is \"[\"\n              if (tape at ptr) is 0\n                set pc to matching of pc, 1\n              done\n            otherwise\n              if c is \"]\"\n                if (tape at ptr) is not 0\n                  set pc to matching of pc, -1\n                done\n              done\n            done\n          done\n        done\n      done\n    done\n  done\n  set pc to pc plus 1\ndone\nsay \"\"\n",
- "rain": "psst rain.plk — a quiet rain, drawn one frame at a time.\npsst Press run, then watch the picture box.\n\nmake xs be list of 0\nmake ys be list of 0\nmake sp be list of 0\nmake i be 0\nwhile i is under 90\n  push (host \"random\" times 320) to xs\n  push (host \"random\" times 200) to ys\n  push (0.8 plus host \"random\" times 3) to sp\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#0a1420\"\n  make j be 0\n  while j is under size of xs\n    make y be (ys at j) plus ((sp at j) times 4)\n    if y is over 200\n      set ys at j to 0\n      set xs at j to host \"random\" times 320\n    otherwise\n      set ys at j to y\n    done\n    host \"line\" with (xs at j), (ys at j), (xs at j) minus 1.5, (ys at j) plus 8, \"#4d7f9c\"\n    set j to j plus 1\n  done\ndone\n",
+ "rain": "psst rain.plk — a quiet rain, drawn one frame at a time.\npsst Press run, then watch the picture box.\n\nmake w be host \"width\"\nmake h be host \"height\"\nmake xs be list of 0\nmake ys be list of 0\nmake sp be list of 0\nmake i be 0\nwhile i is under 90\n  push (host \"random\" times w) to xs\n  push (host \"random\" times h) to ys\n  push (0.8 plus host \"random\" times 3) to sp\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#0a1420\"\n  make j be 0\n  while j is under size of xs\n    make y be (ys at j) plus ((sp at j) times 4)\n    if y is over h\n      set ys at j to 0\n      set xs at j to host \"random\" times w\n    otherwise\n      set ys at j to y\n    done\n    host \"line\" with (xs at j), (ys at j), (xs at j) minus 1.5, (ys at j) plus 8, \"#4d7f9c\"\n    set j to j plus 1\n  done\ndone\n",
  "bounce": "psst bounce.plk — one ball, gravity, and the floor.\n\nmake x be 160\nmake y be 40\nmake vx be 2.4\nmake vy be 0\n\nto frame with t\n  set vy to vy plus 0.4\n  set x to x plus vx\n  set y to y plus vy\n\n  if x is under 12\n    set vx to -vx\n    set x to 12\n  done\n  if x is over (host \"width\") minus 12\n    set vx to -vx\n    set x to (host \"width\") minus 12\n  done\n  if y is over (host \"height\") minus 12\n    set y to (host \"height\") minus 12\n    set vy to -vy times 0.82\n  done\n\n  host \"clear\" with \"#101418\"\n  host \"line\" with 0, (host \"height\") minus 3, (host \"width\"), (host \"height\") minus 3, \"#2b3440\"\n  host \"circle\" with x, y, 11, \"#f0b429\"\ndone\n",
- "stars": "psst stars.plk — a slow starfield.\n\nmake xs be list of 0\nmake ys be list of 0\nmake sp be list of 0\nmake i be 0\nwhile i is under 140\n  push (host \"random\" times 320) to xs\n  push (host \"random\" times 200) to ys\n  push (0.3 plus host \"random\" times 2.2) to sp\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#05070d\"\n  make j be 0\n  while j is under size of xs\n    make x be (xs at j) minus (sp at j) times 3\n    if x is under 0\n      set x to 320\n      set ys at j to host \"random\" times 200\n    done\n    set xs at j to x\n    host \"rect\" with x, (ys at j), (sp at j) plus 0.6, (sp at j) plus 0.6, \"#c8d8e8\"\n    set j to j plus 1\n  done\ndone\n",
- "wave": "psst wave.plk — three slow sine waves on a dark sea.\n\nto frame with t\n  host \"clear\" with \"#08131a\"\n  make w be 0\n  while w is under 3\n    make x be 0\n    make prev be 100\n    while x is under (host \"width\")\n      make a be (x times 0.02) plus (t times 0.03) plus (w times 1.4)\n      make y be 100 plus (w times 18) plus (host \"sin\" with a) times (18 minus w times 3)\n      if x is over 0\n        host \"line\" with x minus 4, prev, x, y, \"#3f7f9c\"\n      done\n      set prev to y\n      set x to x plus 4\n    done\n    set w to w plus 1\n  done\ndone\n",
- "wallpaper": "psst wallpaper.plk — the slow drifting dots in the strip on the page.\n\nmake xs be list of 0\nmake ys be list of 0\nmake rs be list of 0\nmake ph be list of 0\nmake i be 0\nwhile i is under 16\n  push (host \"random\" times 320) to xs\n  push (host \"random\" times 90) to ys\n  push (14 plus host \"random\" times 26) to rs\n  push (host \"random\" times 6.28) to ph\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#0b1016\"\n  make j be 0\n  while j is under 16\n    make a be (t times 0.008) plus (ph at j)\n    make x be (xs at j) plus (host \"cos\" with a) times 26\n    make y be (ys at j) plus (host \"sin\" with a) times 14\n    host \"circle\" with x, y, (rs at j), \"rgba(120,170,210,0.09)\"\n    set j to j plus 1\n  done\ndone\n"
+ "stars": "psst stars.plk — a slow starfield.\n\nmake w be host \"width\"\nmake h be host \"height\"\nmake xs be list of 0\nmake ys be list of 0\nmake sp be list of 0\nmake i be 0\nwhile i is under 140\n  push (host \"random\" times w) to xs\n  push (host \"random\" times h) to ys\n  push (0.3 plus host \"random\" times 2.2) to sp\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#05070d\"\n  make j be 0\n  while j is under size of xs\n    make x be (xs at j) minus (sp at j) times 3\n    if x is under 0\n      set x to w\n      set ys at j to host \"random\" times h\n    done\n    set xs at j to x\n    host \"rect\" with x, (ys at j), (sp at j) plus 0.6, (sp at j) plus 0.6, \"#c8d8e8\"\n    set j to j plus 1\n  done\ndone\n",
+ "wave": "psst wave.plk — three slow sine waves on a dark sea.\n\nto frame with t\n  host \"clear\" with \"#08131a\"\n  make mid be (host \"height\") over 2\n  make w be 0\n  while w is under 3\n    make x be 0\n    make prev be mid\n    while x is under (host \"width\")\n      make a be (x times 0.02) plus (t times 0.03) plus (w times 1.4)\n      make y be mid plus (w times 16) plus (host \"sin\" with a) times (18 minus w times 3)\n      if x is over 0\n        host \"line\" with x minus 4, prev, x, y, \"#3f7f9c\"\n      done\n      set prev to y\n      set x to x plus 4\n    done\n    set w to w plus 1\n  done\ndone\n",
+ "orbit": "psst orbit.plk — a moon going round, and a line back to the middle.\n\nto frame with t\n  host \"clear\" with \"#080d12\"\n  make cx be (host \"width\") over 2\n  make cy be (host \"height\") over 2\n  make r be (host \"height\") times 0.3\n  make a be t times 0.02\n  make x be cx plus (host \"cos\" with a) times r\n  make y be cy plus (host \"sin\" with a) times r\n  host \"line\" with cx, cy, x, y, \"#22303c\"\n  host \"circle\" with cx, cy, 24, \"#f0b429\"\n  host \"circle\" with x, y, 8, \"#8fd7ff\"\ndone\n",
+ "wallpaper": "psst wallpaper.plk — the slow drifting dots in the strip on the page.\n\nmake w be host \"width\"\nmake h be host \"height\"\nmake xs be list of 0\nmake ys be list of 0\nmake rs be list of 0\nmake ph be list of 0\nmake i be 0\nwhile i is under 16\n  push (host \"random\" times w) to xs\n  push (host \"random\" times h) to ys\n  push (h times 0.16 plus host \"random\" times (h times 0.3)) to rs\n  push (host \"random\" times 6.28) to ph\n  set i to i plus 1\ndone\n\nto frame with t\n  host \"clear\" with \"#0b1016\"\n  make j be 0\n  while j is under 16\n    make a be (t times 0.008) plus (ph at j)\n    make x be (xs at j) plus (host \"cos\" with a) times 26\n    make y be (ys at j) plus (host \"sin\" with a) times (h times 0.16)\n    host \"circle\" with x, y, (rs at j), \"rgba(120,170,210,0.09)\"\n    set j to j plus 1\n  done\ndone\n"
 };
 
   var mainId = 0;
@@ -150,6 +156,24 @@ Link to a program with <code>?file=examples/draw/rain.plk</code>.</p>
   var ready = false;
 
   /* ---------- the picture box ---------- */
+
+  // the canvases fill the page width; their bitmap matches, so the picture stays sharp
+  function fit(c) {
+    var ratio = parseFloat(c.getAttribute("data-ratio")) || 0.625;
+    var w = Math.max(320, Math.floor(c.clientWidth));
+    var h = Math.round(w * ratio);
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+    }
+  }
+
+  function fitAll() {
+    fit(pic);
+    fit(wall);
+  }
+
+  window.addEventListener("resize", fitAll);
 
   window.plankSize = function () {
     var c = window.plankCanvas || pic;
@@ -225,7 +249,6 @@ Link to a program with <code>?file=examples/draw/rain.plk</code>.</p>
     }
     mainId = r.id;
     if (r.hasFrame) {
-      picwrap.hidden = false;
       frameNo = 0;
       status.textContent = "running";
       mainRaf = requestAnimationFrame(tick);
@@ -369,6 +392,7 @@ Link to a program with <code>?file=examples/draw/rain.plk</code>.</p>
       runBtn.disabled = false;
       dumpBtn.disabled = false;
       status.textContent = "ready";
+      fitAll();
       startWallpaper();
       start();
     }).catch(function (err) {

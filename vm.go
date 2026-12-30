@@ -20,6 +20,14 @@ type VM struct {
 	frames []frame
 	steps  int
 	limit  int
+	notes  []note
+	marks  [][]Value
+}
+
+type note struct {
+	Line   int
+	Reason string
+	Value  bool
 }
 
 type frame struct {
@@ -433,6 +441,37 @@ func (vm *VM) loop(pc int, inCall bool) (Value, error) {
 			}
 			xv.List[i] = v
 			vm.push(xv)
+		case OpNote:
+			v, err := vm.peek()
+			if err != nil {
+				return None(), fail(err)
+			}
+			vm.notes = append(vm.notes, note{Line: in.Line, Reason: c.Consts[in.Arg].Str, Value: v.Truthy()})
+			if len(vm.notes) > 64 {
+				vm.notes = vm.notes[len(vm.notes)-64:]
+			}
+		case OpWhy:
+			if len(vm.notes) == 0 {
+				fmt.Fprintln(vm.out, "nothing to explain yet")
+				break
+			}
+			n := vm.notes[len(vm.notes)-1]
+			verdict := "false"
+			if n.Value {
+				verdict = "true"
+			}
+			fmt.Fprintf(vm.out, "line %d: %s — %s\n", n.Line, n.Reason, verdict)
+		case OpRemember:
+			mark := make([]Value, len(vm.globals))
+			copy(mark, vm.globals)
+			vm.marks = append(vm.marks, mark)
+		case OpRewind:
+			if len(vm.marks) == 0 {
+				return None(), fail(fmt.Errorf("there is nothing to rewind to — write remember first"))
+			}
+			mark := vm.marks[len(vm.marks)-1]
+			vm.marks = vm.marks[:len(vm.marks)-1]
+			copy(vm.globals, mark)
 		case OpHalt:
 			return None(), nil
 		default:

@@ -208,3 +208,99 @@ func TestCallKeepsState(t *testing.T) {
 		t.Fatal("an unknown function should fail")
 	}
 }
+
+// because / why: a condition can carry its reason, and the program can ask why.
+func TestBecauseAndWhy(t *testing.T) {
+	src := "make n be 5\n" +
+		"if n is over 10 because \"big numbers get their own line\"\n" +
+		"  say \"big\"\n" +
+		"otherwise\n" +
+		"  say \"small\"\n" +
+		"done\n" +
+		"why\n"
+	got, err := run(t, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "small\nline 2: big numbers get their own line — false\n"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+
+	// a while loop records the reason it stopped on
+	got, err = run(t, "make i be 0\nwhile i is under 2 because \"count to two\"\n  set i to i plus 1\ndone\nwhy\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "line 2: count to two — false\n" {
+		t.Fatalf("while reason: %q", got)
+	}
+
+	// with no reason yet, why says so instead of failing
+	got, err = run(t, "why\n")
+	if err != nil || got != "nothing to explain yet\n" {
+		t.Fatalf("why with no notes: %q %v", got, err)
+	}
+
+	if _, err := run(t, "if true because 5\n  say 1\ndone\n"); err == nil {
+		t.Fatal("because without quotes should fail")
+	}
+}
+
+// remember / rewind: save every name, then put them all back.
+func TestRememberRewind(t *testing.T) {
+	src := "make x be 1\nmake y be 2\nremember\nset x to 99\nset y to 98\nsay x\nrewind\nsay x\nsay y\n"
+	got, err := run(t, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "99\n1\n2\n" {
+		t.Fatalf("got %q", got)
+	}
+
+	// two marks come back in order
+	got, err = run(t, "make x be 0\nremember\nset x to 1\nremember\nset x to 2\nrewind\nsay x\nrewind\nsay x\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "1\n0\n" {
+		t.Fatalf("two marks: %q", got)
+	}
+
+	if _, err := run(t, "rewind\n"); err == nil {
+		t.Fatal("rewind with nothing to rewind to should fail")
+	}
+}
+
+func TestMaths(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{`say host "sin" with 0`, "0\n"},
+		{`say host "cos" with 0`, "1\n"},
+		{`say host "sqrt" with 16`, "4\n"},
+		{`say host "pow" with 2, 10`, "1024\n"},
+		{`say host "floor" with 3.7`, "3\n"},
+		{`say host "ceil" with 3.2`, "4\n"},
+		{`say host "round" with 3.5`, "4\n"},
+		{`say host "abs" with -3`, "3\n"},
+		{`say host "min" with 2, 9`, "2\n"},
+		{`say host "max" with 2, 9`, "9\n"},
+		{`say host "hypot" with 3, 4`, "5\n"},
+		{`say host "log10" with 1000`, "3\n"},
+		{`say host "atan2" with 1, 1`, "0.7853981633974483\n"},
+		{`say host "pi" is over 3`, "true\n"},
+		{`say host "e" is over 2`, "true\n"},
+		{`say (host "sin" with (host "pi") over 2) is over 0.99`, "true\n"},
+	}
+	for _, c := range cases {
+		got, err := run(t, c.src)
+		if err != nil {
+			t.Fatalf("%s: %v", c.src, err)
+		}
+		if got != c.want {
+			t.Fatalf("%s gave %q, want %q", c.src, got, c.want)
+		}
+	}
+	if _, err := run(t, `say host "sin"`); err == nil {
+		t.Fatal("sin with no number should fail")
+	}
+}

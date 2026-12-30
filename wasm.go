@@ -50,7 +50,8 @@ func draw(op string, args []Value) (Value, error) {
 
 // host functions available to a plank program inside the browser
 func hostFuncsJS() map[string]HostFunc {
-	return map[string]HostFunc{
+	h := mathFuncs()
+	for k, v := range map[string]HostFunc{
 		"now": func(args []Value) (Value, error) {
 			return Num(float64(js.Global().Get("Date").Call("now").Int()) / 1000), nil
 		},
@@ -81,11 +82,6 @@ func hostFuncsJS() map[string]HostFunc {
 		"random": func(args []Value) (Value, error) {
 			return Num(js.Global().Get("Math").Call("random").Float()), nil
 		},
-		"sin": mathHost("sin"),
-		"cos": mathHost("cos"),
-		"sqrt": mathHost("sqrt"),
-		"abs": mathHost("abs"),
-		"floor": mathHost("floor"),
 		"width": func(args []Value) (Value, error) {
 			return Num(js.Global().Call("plankSize").Index(0).Float()), nil
 		},
@@ -99,17 +95,10 @@ func hostFuncsJS() map[string]HostFunc {
 		},
 		"line": func(args []Value) (Value, error) { return draw("line", args) },
 		"text": func(args []Value) (Value, error) { return draw("text", args) },
+	} {
+		h[k] = v
 	}
-}
-
-// mathHost wraps a Math.* function: host "sin" with x
-func mathHost(name string) HostFunc {
-	return func(args []Value) (Value, error) {
-		if len(args) != 1 || args[0].K != VNum {
-			return None(), fmt.Errorf("%s wants one number", name)
-		}
-		return Num(js.Global().Get("Math").Call(name, args[0].Num).Float()), nil
-	}
+	return h
 }
 
 func main() {
