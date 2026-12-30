@@ -57,8 +57,9 @@ go build -o plank .
 ## In the browser
 
 `plank.wasm` is the same compiler built with `GOOS=js GOARCH=wasm`. `index.html` is the
-playground: an editor, the output, a `dump` button, five examples, and a link that carries
-the whole program in the URL hash so you can send someone a running program.
+playground: an editor with line numbers and colours that follow the text, the output, a
+`dump` button, five examples, a one-screen cheat sheet, and a link that carries the whole
+program in the URL hash so you can send someone a running program.
 
 ```sh
 GOOS=js GOARCH=wasm go build -o plank.wasm .

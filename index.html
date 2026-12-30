@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#08120b; --bg2:#0b1a10; --ink:#b6f5c0; --dim:#4f8a5f; --line:#1d3a26;
-    --amber:#f0b429; --red:#e0533d;
+    --bg:#08120b; --bg2:#0b1a10; --ink:#b6f5c0; --dim:#5d9a6d; --line:#1d3a26;
+    --amber:#f0b429; --blue:#8fd7ff; --pink:#ff9e64; --red:#e0533d; --fn:#ffd580;
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; height:100%; }
@@ -21,36 +21,18 @@
     font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:14px; line-height:1.5;
     display:flex; flex-direction:column;
   }
-  body::after{
-    content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
-    background:repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px);
-  }
   header{
     display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
     padding:14px 18px; border-bottom:1px solid var(--line);
   }
   h1{
     font-family:"VT323",monospace; font-size:34px; margin:0; letter-spacing:.04em;
-    color:var(--ink); text-shadow:0 0 8px rgba(182,245,192,.35);
+    color:var(--ink); text-shadow:0 0 8px rgba(182,245,192,.3);
   }
   h1 i{ color:var(--amber); font-style:normal; }
   .tag{ color:var(--dim); font-size:12px; }
   .tag b{ color:var(--amber); font-weight:600; }
-  header a{ color:var(--dim); text-decoration:none; border-bottom:1px solid var(--line); }
-  header a:hover{ color:var(--ink); }
-  .bar{ margin-left:auto; display:flex; gap:8px; align-items:center; }
-
-  main{ flex:1; display:grid; grid-template-columns:1.25fr 1fr; min-height:0; }
-  @media (max-width:820px){ main{ grid-template-columns:1fr; grid-template-rows:1fr 1fr; } }
-
-  .pane{ display:flex; flex-direction:column; min-height:0; min-width:0; }
-  .pane + .pane{ border-left:1px solid var(--line); }
-  .pane-head{
-    display:flex; align-items:center; gap:8px; padding:8px 14px;
-    border-bottom:1px solid var(--line); color:var(--dim); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
-  }
-  .pane-head .dot{ width:7px; height:7px; border-radius:50%; background:var(--dim); }
-  .pane-head .spacer{ margin-left:auto; }
+  .bar{ margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 
   select, button{
     font:inherit; font-size:12px; color:var(--ink); background:var(--bg2);
@@ -61,15 +43,47 @@
   button.primary{ border-color:var(--amber); color:var(--amber); }
   button:disabled{ opacity:.4; cursor:progress; }
 
+  main{ flex:1; display:grid; grid-template-columns:1.25fr 1fr; min-height:0; }
+  @media (max-width:820px){ main{ grid-template-columns:1fr; grid-template-rows:1fr 1fr; } }
+
+  .pane{ display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .pane + .pane{ border-left:1px solid var(--line); }
+  .pane-head{
+    display:flex; align-items:center; gap:8px; padding:8px 14px;
+    border-bottom:1px solid var(--line); color:var(--dim); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+  }
+  .pane-head .dot{ width:7px; height:7px; border-radius:50%; background:var(--dim); flex:none; }
+  .pane-head .spacer{ margin-left:auto; }
+
+  /* the editor: a transparent textarea over a highlighted copy, so the colours
+     and the caret are always in the same place and the line numbers never drift */
   .editor{ flex:1; display:flex; min-height:0; }
   #gutter{
-    padding:10px 8px; text-align:right; color:var(--dim); background:var(--bg2);
-    font-size:12px; line-height:1.55; user-select:none; overflow:hidden; border-right:1px solid var(--line);
+    flex:none; min-width:44px; padding:10px 8px 10px 6px; text-align:right;
+    color:var(--dim); background:var(--bg2); font-size:12px; line-height:1.55;
+    user-select:none; overflow:hidden; border-right:1px solid var(--line);
+    white-space:pre;
   }
+  .codewrap{ position:relative; flex:1; min-width:0; }
+  #highlight, #code{
+    position:absolute; inset:0; margin:0; padding:10px 12px; border:0;
+    font:inherit; line-height:1.55; tab-size:2; letter-spacing:0;
+    white-space:pre; overflow:auto;
+  }
+  #highlight{ pointer-events:none; color:var(--ink); overflow:hidden; }
   #code{
-    flex:1; resize:none; border:0; outline:none; background:transparent; color:var(--ink);
-    font:inherit; line-height:1.55; padding:10px 12px; tab-size:2; white-space:pre; overflow:auto;
+    background:transparent; color:transparent; caret-color:var(--ink);
+    resize:none; outline:none; -webkit-text-fill-color:transparent;
   }
+  #code::selection{ background:rgba(143,215,255,.25); }
+
+  .k{ color:var(--amber); }
+  .s{ color:var(--blue); }
+  .n{ color:var(--pink); }
+  .c{ color:var(--dim); font-style:italic; }
+  .f{ color:var(--fn); }
+  .p{ color:var(--dim); }
+
   #out{
     flex:1; margin:0; padding:10px 14px; overflow:auto; white-space:pre-wrap; word-break:break-word;
     font-size:13.5px; color:#dfffe5; min-height:0;
@@ -78,10 +92,13 @@
   #out .ok{ color:var(--dim); }
   #status{ padding:6px 14px; border-top:1px solid var(--line); color:var(--dim); font-size:11px; letter-spacing:.08em; }
   #status b{ color:var(--amber); font-weight:600; }
-  footer{
-    padding:8px 18px; border-top:1px solid var(--line); color:var(--dim); font-size:11px;
-    display:flex; gap:14px; flex-wrap:wrap;
-  }
+
+  details.sheet{ border-top:1px solid var(--line); padding:8px 18px 10px; color:var(--dim); font-size:12px; }
+  details.sheet summary{ cursor:pointer; color:var(--dim); }
+  details.sheet summary:hover{ color:var(--ink); }
+  details.sheet .rows{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:2px 24px; padding:8px 0 2px; }
+  details.sheet code{ color:var(--ink); }
+  footer{ padding:8px 18px; border-top:1px solid var(--line); color:var(--dim); font-size:11px; display:flex; gap:14px; flex-wrap:wrap; }
   footer a{ color:var(--dim); }
   footer a:hover{ color:var(--ink); }
   kbd{ border:1px solid var(--line); padding:1px 5px; font-size:11px; }
@@ -107,7 +124,10 @@
     <div class="pane-head"><span class="dot"></span> program <span class="spacer"></span> <span id="lines">0 lines</span></div>
     <div class="editor">
       <div id="gutter" aria-hidden="true">1</div>
-      <textarea id="code" spellcheck="false" autocomplete="off" aria-label="plank program"></textarea>
+      <div class="codewrap">
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="plank program"></textarea>
+      </div>
     </div>
   </section>
 
@@ -118,9 +138,29 @@
   </section>
 </main>
 
+<details class="sheet">
+  <summary>the whole language — 14 lines</summary>
+  <div class="rows">
+    <div><code>make x be 5</code> — a name</div>
+    <div><code>set x to x plus 1</code> — change it</div>
+    <div><code>say x</code> · <code>show x</code> — print, with and without a newline</div>
+    <div><code>if x is under 3</code> … <code>otherwise</code> … <code>done</code></div>
+    <div><code>while x is under 10</code> … <code>done</code> · <code>bail</code> leaves early</div>
+    <div><code>to add with a, b</code> … <code>give a plus b</code> … <code>done</code></div>
+    <div><code>add of 2, 3</code> — a call</div>
+    <div><code>plus minus times over mod</code> · <code>-x</code></div>
+    <div><code>is</code> · <code>is not</code> · <code>is under</code> · <code>is over</code></div>
+    <div><code>and or not</code> — short-circuit</div>
+    <div><code>"text"</code> · <code>join a with b</code> · <code>size of s</code> · <code>s at 0</code></div>
+    <div><code>list of 1, 2, 3</code> · <code>xs at 0</code> · <code>set xs at 0 to 9</code> · <code>push 5 to xs</code></div>
+    <div><code>host "now"</code> — a host function (here: now, char, alert, prompt)</div>
+    <div><code>psst …</code> — a comment</div>
+  </div>
+</details>
+
 <footer>
   <a href="https://github.com/obsidianepoxy/plank-lang">source</a>
-  <span>keywords: make · set · say · show · if · otherwise · while · done · to · give · bail · push · list · of · at · size · join · with · host</span>
+  <span>no braces · no semicolons · every line ends with a full stop</span>
 </footer>
 
 <script src="wasm_exec.js"></script>
@@ -128,10 +168,11 @@
 (() => {
   "use strict";
   const code = document.getElementById("code");
+  const hl = document.getElementById("highlight");
   const out = document.getElementById("out");
   const status = document.getElementById("status");
   const gutter = document.getElementById("gutter");
-  const lines = document.getElementById("lines");
+  const linesEl = document.getElementById("lines");
   const runBtn = document.getElementById("run");
   const dumpBtn = document.getElementById("dump");
   const shareBtn = document.getElementById("share");
@@ -193,6 +234,24 @@ while n is under 50
   done
   set n to n plus 1
 done
+`,
+    "sort": `psst sort.plk — bubble sort on a list
+make xs be list of 5, 3, 9, 1, 7, 2, 8
+make n be size of xs
+make i be 0
+while i is under n
+  make j be 0
+  while j is under n minus 1
+    if (xs at j) is over (xs at (j plus 1))
+      make t be xs at j
+      set xs at j to xs at (j plus 1)
+      set xs at (j plus 1) to t
+    done
+    set j to j plus 1
+  done
+  set i to i plus 1
+done
+say xs
 `,
     "brainfuck": `psst brainfuck.plk — a Brainfuck interpreter written in plank.
 psst It runs the "Hello World!" program, which makes plank Turing complete.
@@ -257,34 +316,102 @@ while pc is under n
   set pc to pc plus 1
 done
 say ""
-`,
-    "sort": `psst sort.plk — bubble sort on a list
-make xs be list of 5, 3, 9, 1, 7, 2, 8
-make n be size of xs
-make i be 0
-while i is under n
-  make j be 0
-  while j is under n minus 1
-    if (xs at j) is over (xs at (j plus 1))
-      make t be xs at j
-      set xs at j to xs at (j plus 1)
-      set xs at (j plus 1) to t
-    done
-    set j to j plus 1
-  done
-  set i to i plus 1
-done
-say xs
 `
   };
 
-  function drawGutter() {
-    const n = code.value.split("\n").length;
-    let s = "";
-    for (let i = 1; i <= n; i++) s += i + "\n";
-    gutter.textContent = s;
-    lines.textContent = n + (n === 1 ? " line" : " lines");
+  /* ---------- colour ---------- */
+
+  const KEYWORDS = new Set([
+    "make", "be", "set", "to", "say", "show", "if", "otherwise", "while", "done", "give", "bail",
+    "push", "list", "of", "at", "size", "join", "with", "and", "or", "not", "is", "under", "over",
+    "plus", "minus", "times", "mod", "true", "false", "nothing", "host"
+  ]);
+
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+  // a tiny scanner that knows the four things worth colouring:
+  // comments (psst), strings, numbers, words — and whether a word is a function name.
+  function paint(src) {
+    let html = "";
+    let i = 0;
+    const n = src.length;
+    let afterTo = false;   // the next name is a function being defined
+    let pending = "";
+
+    const isWordChar = (c) => /[A-Za-z0-9_]/.test(c);
+
+    while (i < n) {
+      const c = src[i];
+
+      if (c === '"') {
+        let j = i + 1;
+        while (j < n) {
+          if (src[j] === "\\") { j += 2; continue; }
+          if (src[j] === '"') { j++; break; }
+          if (src[j] === "\n") break;
+          j++;
+        }
+        html += '<span class="s">' + esc(src.slice(i, j)) + "</span>";
+        i = j; afterTo = false; continue;
+      }
+
+      if (c === "p" && src.startsWith("psst", i) && (i === 0 || !isWordChar(src[i - 1])) && (i + 4 >= n || !isWordChar(src[i + 4]))) {
+        let j = i;
+        while (j < n && src[j] !== "\n") j++;
+        html += '<span class="c">' + esc(src.slice(i, j)) + "</span>";
+        i = j; afterTo = false; continue;
+      }
+
+      if (c >= "0" && c <= "9") {
+        let j = i;
+        while (j < n && /[0-9.]/.test(src[j])) j++;
+        html += '<span class="n">' + esc(src.slice(i, j)) + "</span>";
+        i = j; afterTo = false; continue;
+      }
+
+      if (/[A-Za-z_]/.test(c)) {
+        let j = i;
+        while (j < n && isWordChar(src[j])) j++;
+        const word = src.slice(i, j);
+        // look ahead for "of" → this word is a call
+        let k = j;
+        while (k < n && (src[k] === " " || src[k] === "\t")) k++;
+        const isCall = src.startsWith("of", k) && (k + 2 >= n || !isWordChar(src[k + 2]));
+
+        let cls = "";
+        if (KEYWORDS.has(word)) cls = "k";
+        else if (afterTo || isCall) cls = "f";
+
+        html += cls ? '<span class="' + cls + '">' + esc(word) + "</span>" : esc(word);
+        afterTo = word === "to";
+        i = j; continue;
+      }
+
+      html += esc(c);
+      if (!/\s/.test(c)) afterTo = false;
+      i++;
+    }
+    return html;
   }
+
+  function draw() {
+    hl.innerHTML = paint(code.value) + "\n";
+    const n = code.value.split("\n").length;
+    let g = "";
+    for (let i = 1; i <= n; i++) g += i + "\n";
+    gutter.textContent = g;
+    linesEl.textContent = n + (n === 1 ? " line" : " lines");
+    sync();
+  }
+
+  // the numbers and the colours follow the textarea
+  function sync() {
+    hl.scrollTop = code.scrollTop;
+    hl.scrollLeft = code.scrollLeft;
+    gutter.scrollTop = code.scrollTop;
+  }
+
+  /* ---------- run ---------- */
 
   function say(text, cls) {
     const span = document.createElement("span");
@@ -293,16 +420,11 @@ say xs
     out.appendChild(span);
   }
 
-  function setOut(text, cls) {
-    out.textContent = "";
-    if (text) say(text, cls);
-  }
-
   function loadFromHash() {
-    const h = decodeURIComponent(location.hash.slice(1));
+    const h = location.hash.slice(1);
     if (!h) return false;
     try {
-      code.value = atob(h);
+      code.value = decodeURIComponent(escape(atob(h)));
       return true;
     } catch (e) {
       return false;
@@ -312,7 +434,7 @@ say xs
   function writeHash() {
     try {
       history.replaceState(null, "", "#" + btoa(unescape(encodeURIComponent(code.value))));
-    } catch (e) { /* the program is too big for a link */ }
+    } catch (e) { /* the program is too long for a link */ }
   }
 
   let ready = false;
@@ -375,18 +497,20 @@ say xs
   pick.addEventListener("change", () => {
     if (!EXAMPLES[pick.value]) return;
     code.value = EXAMPLES[pick.value];
-    drawGutter();
+    draw();
     run();
   });
 
-  code.addEventListener("input", drawGutter);
+  code.addEventListener("input", draw);
+  code.addEventListener("scroll", sync);
+  window.addEventListener("resize", sync);
   code.addEventListener("keydown", (e) => {
     if (e.key === "Tab") {
       e.preventDefault();
       const s = code.selectionStart, en = code.selectionEnd;
       code.value = code.value.slice(0, s) + "  " + code.value.slice(en);
       code.selectionStart = code.selectionEnd = s + 2;
-      drawGutter();
+      draw();
     }
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
@@ -395,7 +519,7 @@ say xs
   });
 
   if (!loadFromHash()) code.value = EXAMPLES.fib;
-  drawGutter();
+  draw();
   boot();
 })();
 </script>
